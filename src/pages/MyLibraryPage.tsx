@@ -1,0 +1,1023 @@
+import React, { useEffect, useState } from 'react';
+import {
+  BookMarked,
+  BookOpen,
+  BookPlus,
+  CalendarCheck,
+  Check,
+  Clock,
+  Heart,
+  Info,
+  MessageSquare,
+  Plus,
+  Settings,
+  Sparkles,
+  User,
+  Users,
+} from 'lucide-react';
+import { MOCK_PROGRAMS } from '../data/mockData';
+import {
+  AgeGroup,
+  AppRoute,
+  Author,
+  Book,
+  BookReservation,
+  Community,
+  CommunityPost,
+  HopeBookRequest,
+  LibraryCollection,
+  LoanRecord,
+  MemberProfile,
+  MyLibraryTab,
+  PostComment,
+  ReadingLog,
+} from '../types/library';
+import { AuthorCard } from '../components/cards/AuthorCard';
+import { BookCard } from '../components/cards/BookCard';
+import { CommunityCard } from '../components/cards/CommunityCard';
+import { LibraryCard } from '../components/cards/LibraryCard';
+import { BookCover } from '../components/media/BookCover';
+
+interface MyLibraryPageProps {
+  initialTab?: MyLibraryTab;
+  currentUser: MemberProfile | null;
+  authors: Author[];
+  books: Book[];
+  libraries: LibraryCollection[];
+  communities: Community[];
+  posts: CommunityPost[];
+  comments: PostComment[];
+  loans: LoanRecord[];
+  reservations: BookReservation[];
+  hopeRequests: HopeBookRequest[];
+  readingLogs: ReadingLog[];
+  onNavigate: (route: AppRoute) => void;
+  onQuickAddLibrary: (book: Book) => void;
+  onExtendLoan: (loanId: number) => void;
+  onCancelReservation: (reservationId: number) => void;
+  onToggleWishlist: (bookId: number) => void;
+  onToggleApplyProgram: (programId: number) => void;
+  onUpdateProfile: (nickname: string, ageGroup: AgeGroup) => void;
+  onOpenCreateLibrary: () => void;
+  onOpenAuth: (mode: 'login' | 'signup') => void;
+}
+
+const TAB_ITEMS: { id: MyLibraryTab; label: string }[] = [
+  { id: 'overview', label: '회원 기본정보' },
+  { id: 'loans', label: '대출·반납 기록' },
+  { id: 'reservations', label: '예약·연장 현황' },
+  { id: 'hope', label: '희망도서 신청 현황' },
+  { id: 'wishlist', label: '관심 도서' },
+  { id: 'authors', label: '선호 작가' },
+  { id: 'libraries', label: '내 라이브러리' },
+  { id: 'saved', label: '저장한 라이브러리' },
+  { id: 'logs', label: '독서 기록' },
+  { id: 'communities', label: '가입 커뮤니티' },
+  { id: 'activity', label: '글·댓글·좋아요' },
+  { id: 'programs', label: '프로그램 참여' },
+  { id: 'settings', label: '개인정보·설정' },
+];
+
+export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
+  initialTab = 'overview',
+  currentUser,
+  authors,
+  books,
+  libraries,
+  communities,
+  posts,
+  comments,
+  loans,
+  reservations,
+  hopeRequests,
+  readingLogs,
+  onNavigate,
+  onQuickAddLibrary,
+  onExtendLoan,
+  onCancelReservation,
+  onToggleWishlist,
+  onToggleApplyProgram,
+  onUpdateProfile,
+  onOpenCreateLibrary,
+  onOpenAuth,
+}) => {
+  const [tab, setTab] = useState<MyLibraryTab>(initialTab);
+  const [editNick, setEditNick] = useState(currentUser?.nickname ?? '');
+  const [editAge, setEditAge] = useState<AgeGroup>(currentUser?.ageGroup ?? '20대');
+  const [savedToast, setSavedToast] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (currentUser) {
+      setEditNick(currentUser.nickname);
+      setEditAge(currentUser.ageGroup);
+    }
+  }, [currentUser]);
+
+  if (!currentUser) {
+    return (
+      <div className="mx-auto max-w-xl py-16 text-center space-y-5">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#D5E7F5] text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
+          <User className="h-8 w-8" />
+        </div>
+        <h1 className="text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+          나의 도서관은 로그인 후 이용할 수 있습니다
+        </h1>
+        <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
+          도서 대출·반납, 예약·연장, 희망도서 신청 내역, 개인 라이브러리와 독서 기록을 한눈에 관리하려면 시연 계정으로 로그인하거나 회원가입을 진행해주세요.
+        </p>
+        <div className="flex justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => onOpenAuth('login')}
+            className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+          >
+            로그인하기
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenAuth('signup')}
+            className="rounded-full border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+          >
+            회원가입
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const myLoans = loans.filter((l) => l.memberId === currentUser.memberId);
+  const activeLoans = myLoans.filter((l) => l.status === '대출 중');
+  const myReservations = reservations.filter(
+    (r) => r.memberId === currentUser.memberId
+  );
+  const myHopeRequests = hopeRequests.filter(
+    (h) => h.memberId === currentUser.memberId
+  );
+  const myWishlistBooks = currentUser.wishlistBookIds
+    .map((id) => books.find((b) => b.bookId === id))
+    .filter((b): b is Book => Boolean(b));
+  const myFavAuthors = authors.filter((a) =>
+    currentUser.favoriteAuthorIds.includes(a.authorId)
+  );
+  const myLibraries = libraries.filter(
+    (l) => l.ownerMemberId === currentUser.memberId
+  );
+  const savedLibraries = libraries.filter((l) =>
+    currentUser.savedLibraryIds.includes(l.libraryId)
+  );
+  const myLogs = readingLogs.filter((r) => r.memberId === currentUser.memberId);
+  const myCommunities = communities.filter((c) =>
+    currentUser.joinedCommunityIds.includes(c.communityId)
+  );
+  const myPosts = posts.filter((p) => p.memberId === currentUser.memberId);
+  const myComments = comments.filter(
+    (c) => c.memberId === currentUser.memberId
+  );
+  const myLikedPosts = posts.filter((p) => p.isLikedByMe);
+  const myPrograms = MOCK_PROGRAMS.filter((p) =>
+    currentUser.appliedProgramIds.includes(p.programId)
+  );
+
+  return (
+    <div className="space-y-8 pb-12">
+      {/* Header Banner */}
+      <div className="rounded-lg bg-white border border-[#DDE4EC] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-xs dark:bg-[#1C1C1C] dark:border-white/10">
+        <div className="flex items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#006EB5] text-2xl font-extrabold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+            {currentUser.nickname.charAt(0)}
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+              MY LIBRARY · 중앙도서관 회원
+            </p>
+            <h1 className="text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+              {currentUser.nickname}님의 나의 도서관
+            </h1>
+            <p className="mt-1 text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
+              아이디: {currentUser.loginId} · {currentUser.ageGroup} · 가입일{' '}
+              {currentUser.joinedAt}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'wrapped' })}
+          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-gradient-to-r from-[#183B60] to-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:opacity-95 dark:from-[#C9F56A] dark:to-[#C9F56A] dark:text-[#080808]"
+        >
+          <Sparkles className="h-4 w-4" />
+          <span>2026 Library Wrapped</span>
+        </button>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        {TAB_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              tab === item.id
+                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {tab === 'overview' && (
+        <section className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: '대출 중 도서', val: `${activeLoans.length} / 7권`, go: 'loans' as MyLibraryTab },
+              { label: '예약 도서', val: `${myReservations.length}건`, go: 'reservations' as MyLibraryTab },
+              { label: '희망도서 신청', val: `${myHopeRequests.length}건`, go: 'hope' as MyLibraryTab },
+              { label: '관심 도서', val: `${myWishlistBooks.length}권`, go: 'wishlist' as MyLibraryTab },
+              { label: '독서 기록', val: `${myLogs.length}건`, go: 'logs' as MyLibraryTab },
+              { label: '신청 프로그램', val: `${myPrograms.length}건`, go: 'programs' as MyLibraryTab },
+            ].map((kpi) => (
+              <button
+                key={kpi.label}
+                type="button"
+                onClick={() => setTab(kpi.go)}
+                className="rounded-lg bg-white border border-[#DDE4EC] p-4 text-left hover:border-[#006EB5]/40 hover:bg-[#EAF2F8]/60 transition-colors shadow-xs dark:bg-[#1A1A1A] dark:border-white/5 dark:hover:bg-[#232323]"
+              >
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                  {kpi.label}
+                </p>
+                <p className="mt-1 font-mono-num text-xl font-extrabold text-[#006EB5] dark:text-[#C9F56A]">
+                  {kpi.val}
+                </p>
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                  현재 대출 중인 도서 ({activeLoans.length})
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setTab('loans')}
+                  className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+                >
+                  전체 대출 이력 →
+                </button>
+              </div>
+              {activeLoans.length === 0 ? (
+                <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                  현재 대출 중인 도서가 없습니다.
+                </p>
+              ) : (
+                activeLoans.map((loan) => {
+                  const book = books.find((b) => b.bookId === loan.bookId);
+                  if (!book) return null;
+                  return (
+                    <div
+                      key={loan.loanId}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                          {book.title}
+                        </p>
+                        <p className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                          반납 예정일: {loan.dueDate}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={(loan.extendedCount ?? 0) >= 1}
+                        onClick={() => onExtendLoan(loan.loanId)}
+                        className="rounded-full bg-[#006EB5] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] disabled:bg-[#EAF2F8] disabled:text-[#64748B] dark:bg-[#C9F56A] dark:text-[#080808] dark:disabled:bg-[#323232] dark:disabled:text-[#A7A7A7] shrink-0"
+                      >
+                        {(loan.extendedCount ?? 0) >= 1 ? '연장 완료' : '7일 연장'}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
+              <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                회원 기본정보
+              </h2>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">닉네임</p>
+                  <p className="mt-1 font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.nickname}
+                  </p>
+                </div>
+                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">로그인 아이디</p>
+                  <p className="mt-1 font-mono-num font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.loginId}
+                  </p>
+                </div>
+                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">이메일 (시연)</p>
+                  <p className="mt-1 truncate font-mono-num text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.email}
+                  </p>
+                </div>
+                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">대출 가능 한도</p>
+                  <p className="mt-1 font-mono-num font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                    7권 / 14일 (1회 7일 연장)
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {tab === 'loans' && (
+        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                대출 및 반납 기록 ({myLoans.length}건)
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                대출 기록은 도서 이용 이력이며, 실제 완독·감상은 [독서 기록]에서 별도로 관리됩니다.
+              </p>
+            </div>
+            <span className="font-mono-num text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+              현재 대출 {activeLoans.length} / 7권
+            </span>
+          </div>
+
+          {myLoans.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              아직 도서 대출 이력이 없습니다.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-[#DDE4EC] text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
+                    <th className="py-2.5 pr-3">도서명</th>
+                    <th className="py-2.5 px-3">대출일</th>
+                    <th className="py-2.5 px-3">반납예정일</th>
+                    <th className="py-2.5 px-3">상태</th>
+                    <th className="py-2.5 pl-3 text-right">연장</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DDE4EC] dark:divide-white/5">
+                  {myLoans.map((loan) => {
+                    const book = books.find((b) => b.bookId === loan.bookId);
+                    return (
+                      <tr
+                        key={loan.loanId}
+                        className="hover:bg-[#EAF2F8]/60 dark:hover:bg-[#222222]"
+                      >
+                        <td className="py-3 pr-3 font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                          {book ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigate({ name: 'book', bookId: book.bookId })
+                              }
+                              className="hover:text-[#006EB5] dark:hover:text-[#C9F56A] text-left"
+                            >
+                              {book.title}
+                            </button>
+                          ) : (
+                            `도서 #${loan.bookId}`
+                          )}
+                        </td>
+                        <td className="py-3 px-3 font-mono-num text-[#64748B] dark:text-[#A7A7A7]">
+                          {loan.loanDate}
+                        </td>
+                        <td className="py-3 px-3 font-mono-num text-[#212529] dark:text-[#D4D4D4]">
+                          {loan.dueDate}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                              loan.status === '대출 중'
+                                ? 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A]'
+                                : 'bg-[#EAF2F8] text-[#64748B] dark:bg-[#252525] dark:text-[#A7A7A7]'
+                            }`}
+                          >
+                            {loan.status}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          {loan.status === '대출 중' ? (
+                            <button
+                              type="button"
+                              disabled={(loan.extendedCount ?? 0) >= 1}
+                              onClick={() => onExtendLoan(loan.loanId)}
+                              className="rounded-full bg-[#006EB5] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#183B60] disabled:bg-[#EAF2F8] disabled:text-[#64748B] dark:bg-[#C9F56A] dark:text-[#080808] dark:disabled:bg-[#2A2A2A] dark:disabled:text-[#A7A7A7]"
+                            >
+                              {(loan.extendedCount ?? 0) >= 1
+                                ? '1회 연장됨'
+                                : '7일 연장'}
+                            </button>
+                          ) : (
+                            <span className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                              {loan.returnDate ?? '-'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'reservations' && (
+        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              예약 및 연장 현황 ({myReservations.length}건)
+            </h2>
+          </div>
+
+          {myReservations.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              현재 예약 대기 중인 도서가 없습니다.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {myReservations.map((res) => {
+                const book = books.find((b) => b.bookId === res.bookId);
+                return (
+                  <div
+                    key={res.reservationId}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 dark:border-transparent dark:bg-[#222222]"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {book && (
+                        <div className="w-11 shrink-0">
+                          <BookCover book={book} compact />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                          {book?.title ?? `도서 #${res.bookId}`}
+                        </p>
+                        <p className="mt-0.5 font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                          예약일: {res.reservedAt} · 대기 순번 {res.queueOrder}번
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`rounded px-2.5 py-1 text-xs font-bold ${
+                          res.status === '대출 가능'
+                            ? 'bg-[#287A50] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                            : 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#2C2C2C] dark:text-[#D4D4D4]'
+                        }`}
+                      >
+                        {res.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onCancelReservation(res.reservationId)}
+                        className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                      >
+                        예약 취소
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'hope' && (
+        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BookPlus className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                희망도서 신청 현황 ({myHopeRequests.length}건)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'services', section: 'hope' })}
+              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              + 새 희망도서 신청
+            </button>
+          </div>
+
+          {myHopeRequests.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              신청한 희망도서 내역이 없습니다.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {myHopeRequests.map((req) => (
+                <div
+                  key={req.requestId}
+                  className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-transparent dark:bg-[#222222]"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                      {req.title}{' '}
+                      <span className="font-normal text-[#64748B] dark:text-[#A7A7A7]">
+                        — {req.author} ({req.publisher})
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
+                      신청일: {req.requestedAt} · ISBN: {req.isbn}
+                    </p>
+                    <p className="text-xs text-[#212529] dark:text-[#D4D4D4]">
+                      {req.reason}
+                    </p>
+                  </div>
+                  <span className="self-start sm:self-center rounded bg-[#D5E7F5] px-3 py-1 text-xs font-bold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A] shrink-0">
+                    {req.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'wishlist' && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+            관심 도서 ({myWishlistBooks.length}권)
+          </h2>
+          {myWishlistBooks.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              도서 상세 페이지에서 ‘관심 도서’ 버튼을 눌러 담아보세요.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {myWishlistBooks.map((book) => (
+                <div key={book.bookId} className="space-y-1.5">
+                  <BookCard
+                    book={book}
+                    onSelect={(id) => onNavigate({ name: 'book', bookId: id })}
+                    onQuickAddLibrary={onQuickAddLibrary}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onToggleWishlist(book.bookId)}
+                    className="w-full rounded border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                  >
+                    관심 도서 해제
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'authors' && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+            선호 작가 ({myFavAuthors.length}명)
+          </h2>
+          {myFavAuthors.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              등록된 선호 작가가 없습니다. 작가 상세 페이지에서 선호 작가를 등록해보세요.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {myFavAuthors.map((author) => (
+                <AuthorCard
+                  key={author.authorId}
+                  author={author}
+                  onSelect={(id) =>
+                    onNavigate({ name: 'author', authorId: id })
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'libraries' && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              내가 만든 라이브러리 ({myLibraries.length})
+            </h2>
+            <button
+              type="button"
+              onClick={onOpenCreateLibrary}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>새 라이브러리</span>
+            </button>
+          </div>
+          {myLibraries.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              아직 만든 개인 라이브러리가 없습니다.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {myLibraries.map((lib) => (
+                <LibraryCard
+                  key={lib.libraryId}
+                  library={lib}
+                  books={books}
+                  onSelect={(id) =>
+                    onNavigate({ name: 'library', libraryId: id })
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'saved' && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+            저장한 공개 라이브러리 ({savedLibraries.length})
+          </h2>
+          {savedLibraries.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              다른 독자의 공개 라이브러리를 저장하면 이곳에 표시됩니다.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {savedLibraries.map((lib) => (
+                <LibraryCard
+                  key={lib.libraryId}
+                  library={lib}
+                  books={books}
+                  onSelect={(id) =>
+                    onNavigate({ name: 'library', libraryId: id })
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'logs' && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <BookMarked className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                직접 등록한 독서 기록 ({myLogs.length}건)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'reading-logs' })}
+              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              독서 기록 작성·관리 페이지로 →
+            </button>
+          </div>
+          {myLogs.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              직접 작성한 독서 기록이 아직 없습니다.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {myLogs.map((log) => {
+                const book = books.find((b) => b.bookId === log.bookId);
+                return (
+                  <div
+                    key={log.logId}
+                    className="rounded-lg bg-white border border-[#DDE4EC] p-4 flex items-center justify-between gap-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5] truncate">
+                        {book?.title ?? `도서 #${log.bookId}`}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A7A7A7] line-clamp-1">
+                        {log.note}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right text-xs font-mono-num">
+                      <p className="text-[#287A50] dark:text-[#C9F56A] font-bold">
+                        {log.status}
+                      </p>
+                      <p className="text-[#64748B] dark:text-[#A7A7A7]">{log.readDate}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'communities' && (
+        <section className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              가입한 커뮤니티 ({myCommunities.length})
+            </h2>
+          </div>
+          {myCommunities.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              가입한 독서 커뮤니티가 없습니다.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {myCommunities.map((com) => (
+                <CommunityCard
+                  key={com.communityId}
+                  community={com}
+                  authors={authors}
+                  postCount={
+                    posts.filter((p) => p.communityId === com.communityId).length
+                  }
+                  isJoined
+                  onSelect={(id) =>
+                    onNavigate({
+                      name: 'communities',
+                      tab: 'feed',
+                      selectedCommunityId: id,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'activity' && (
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              <BookOpen className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <span>작성한 글 ({myPosts.length})</span>
+            </div>
+            {myPosts.length === 0 ? (
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                작성한 글이 없습니다.
+              </p>
+            ) : (
+              myPosts.map((p) => (
+                <button
+                  key={p.postId}
+                  type="button"
+                  onClick={() =>
+                    onNavigate({
+                      name: 'communities',
+                      tab: 'feed',
+                      selectedCommunityId: p.communityId,
+                      postId: p.postId,
+                    })
+                  }
+                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                >
+                  <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                    {p.title}
+                  </p>
+                  <p className="mt-0.5 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                    {p.createdAt} · 공감 {p.likeCount}
+                  </p>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              <MessageSquare className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <span>작성한 댓글 ({myComments.length})</span>
+            </div>
+            {myComments.length === 0 ? (
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                작성한 댓글이 없습니다.
+              </p>
+            ) : (
+              myComments.map((c) => (
+                <button
+                  key={c.commentId}
+                  type="button"
+                  onClick={() =>
+                    onNavigate({
+                      name: 'communities',
+                      tab: 'feed',
+                      postId: c.postId,
+                    })
+                  }
+                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                >
+                  <p className="text-xs text-[#212529] dark:text-[#E5E5E5] line-clamp-2">
+                    {c.content}
+                  </p>
+                  <p className="mt-1 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                    {c.createdAt}
+                  </p>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              <Heart className="h-4 w-4 text-[#C62828] dark:text-[#C9F56A]" />
+              <span>공감한 글 ({myLikedPosts.length})</span>
+            </div>
+            {myLikedPosts.length === 0 ? (
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                커뮤니티 게시글에 공감을 눌러보세요.
+              </p>
+            ) : (
+              myLikedPosts.map((p) => (
+                <button
+                  key={p.postId}
+                  type="button"
+                  onClick={() =>
+                    onNavigate({
+                      name: 'communities',
+                      tab: 'feed',
+                      postId: p.postId,
+                    })
+                  }
+                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                >
+                  <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                    {p.title}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                    {p.memberNickname}
+                  </p>
+                </button>
+              ))
+            )}
+          </div>
+        </section>
+      )}
+
+      {tab === 'programs' && (
+        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CalendarCheck className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                프로그램 참여 현황 ({myPrograms.length}건)
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigate({ name: 'programs', category: 'all', view: 'list' })
+              }
+              className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              프로그램 더 찾아보기 →
+            </button>
+          </div>
+          {myPrograms.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              신청한 독서문화 프로그램이 없습니다.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {myPrograms.map((prog) => (
+                <div
+                  key={prog.programId}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 dark:border-transparent dark:bg-[#222222]"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+                      {prog.category}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({
+                          name: 'programs',
+                          programId: prog.programId,
+                        })
+                      }
+                      className="text-sm font-bold text-[#183B60] hover:underline text-left dark:text-[#F5F5F5]"
+                    >
+                      {prog.title}
+                    </button>
+                    <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
+                      {prog.operationPeriod} · {prog.location}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onToggleApplyProgram(prog.programId)}
+                    className="self-start sm:self-center rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                  >
+                    신청 취소(시연)
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'settings' && (
+        <section className="max-w-xl rounded-lg bg-white border border-[#DDE4EC] p-6 space-y-5 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="flex items-center gap-2">
+            <Settings className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              개인정보 수정 및 설정 (시연)
+            </h2>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!editNick.trim()) return;
+              onUpdateProfile(editNick.trim(), editAge);
+              setSavedToast(true);
+              setTimeout(() => setSavedToast(false), 2000);
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
+                닉네임
+              </label>
+              <input
+                type="text"
+                value={editNick}
+                onChange={(e) => setEditNick(e.target.value)}
+                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
+                연령대
+              </label>
+              <select
+                value={editAge}
+                onChange={(e) => setEditAge(e.target.value as AgeGroup)}
+                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+              >
+                {(['10대', '20대', '30대', '40대', '50대 이상'] as AgeGroup[]).map(
+                  (ag) => (
+                    <option key={ag} value={ag}>
+                      {ag}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              {savedToast ? (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#287A50] dark:text-[#C9F56A]">
+                  <Check className="h-4 w-4" />
+                  저장되었습니다.
+                </span>
+              ) : (
+                <span className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                  현재 브라우저 세션 내 시연용 정보만 변경됩니다.
+                </span>
+              )}
+              <button
+                type="submit"
+                className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              >
+                변경 저장
+              </button>
+            </div>
+          </form>
+
+          <div className="flex items-start gap-2 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 text-xs text-[#64748B] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]">
+            <Info className="h-4 w-4 shrink-0 text-[#006EB5] dark:text-[#C9F56A] mt-0.5" />
+            <span>
+              실제 비밀번호 변경 및 회원 탈퇴 연동은 TiDB Cloud 데이터베이스 및 인증 서버 구축 단계에서 지원됩니다.
+            </span>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

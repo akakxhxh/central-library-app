@@ -1,0 +1,6 @@
+{
+  "name": "중앙도서관 — CENTRAL LIBRARY",
+  "description": "도서 탐색, 사서 큐레이션, 개인 서재, 독서문화 프로그램, 커뮤니티 및 연말 독서 결산을 제공하는 중앙도서관 디지털 플랫폼",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

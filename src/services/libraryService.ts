@@ -1,0 +1,848 @@
+import {
+  Author,
+  Book,
+  KdcCategory,
+  KdcCode,
+} from '../types/library';
+
+export type BookCoverSource = 'yes24' | 'google_books' | 'fallback';
+
+export interface BookCoverInfo {
+  isbn13: string;
+  coverUrl: string | null;
+  source: BookCoverSource;
+  sourceUrl: string | null;
+}
+
+export interface BookCoverSourceChain {
+  yes24Url?: string;
+  googleBooksUrl?: string;
+}
+
+export function getBookCoverSourceLabel(source: BookCoverSource): string {
+  if (source === 'yes24') return 'YES24 제공';
+  if (source === 'google_books') return 'Google Books 제공';
+  return '자체 기본 표지';
+}
+
+export function isSafeExternalHttpsUrl(rawUrl: string | null | undefined): rawUrl is string {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeCoverIsbn13(raw: string | undefined | null): string {
+  if (!raw) return '';
+  return raw.replace(/[-\s]/g, '').trim();
+}
+
+const CLIENT_COVER_MAX_CONCURRENT = 4;
+const CLIENT_CACHE_MAX_ENTRIES = 1500;
+const CLIENT_TTL_FOUND_MS = 15 * 60 * 1000;
+const CLIENT_TTL_FALLBACK_MS = 10 * 60 * 1000;
+const CLIENT_TTL_RATE_LIMIT_MS = 60 * 1000;
+
+interface ClientCoverCacheEntry {
+  info: BookCoverInfo;
+  expiresAt: number;
+}
+
+const clientCoverCache = new Map<string, ClientCoverCacheEntry>();
+const clientInFlightCovers = new Map<string, Promise<BookCoverInfo>>();
+const failedClientImageUrls = new Set<string>();
+
+let activeClientCoverRequests = 0;
+const clientCoverWaitQueue: Array<() => void> = [];
+
+function acquireClientCoverSlot(): Promise<void> {
+  if (activeClientCoverRequests < CLIENT_COVER_MAX_CONCURRENT) {
+    activeClientCoverRequests += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    clientCoverWaitQueue.push(() => {
+      activeClientCoverRequests += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseClientCoverSlot() {
+  activeClientCoverRequests = Math.max(0, activeClientCoverRequests - 1);
+  const next = clientCoverWaitQueue.shift();
+  if (next) next();
+}
+
+function setClientCachedCover(key: string, info: BookCoverInfo, ttlMs: number) {
+  if (clientCoverCache.size >= CLIENT_CACHE_MAX_ENTRIES) {
+    const oldest = clientCoverCache.keys().next().value;
+    if (oldest) clientCoverCache.delete(oldest);
+  }
+  clientCoverCache.set(key, {
+    info,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
+export function getCachedBookCoverSync(rawIsbn: string | undefined | null): BookCoverInfo | null {
+  const isbn13 = normalizeCoverIsbn13(rawIsbn);
+  if (!/^\d{13}$/.test(isbn13)) return null;
+  const entry = clientCoverCache.get(`cover:${isbn13}`);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    clientCoverCache.delete(`cover:${isbn13}`);
+    return null;
+  }
+  if (entry.info.coverUrl && failedClientImageUrls.has(entry.info.coverUrl)) {
+    return null;
+  }
+  return entry.info;
+}
+
+export async function fetchBookCoverInfo(
+  rawIsbn: string | undefined | null,
+  options?: { excludeYes24?: boolean }
+): Promise<BookCoverInfo> {
+  const isbn13 = normalizeCoverIsbn13(rawIsbn);
+  const fallbackInfo: BookCoverInfo = {
+    isbn13,
+    coverUrl: null,
+    source: 'fallback',
+    sourceUrl: null,
+  };
+
+  if (!/^\d{13}$/.test(isbn13)) {
+    return fallbackInfo;
+  }
+
+  const excludeYes24 = Boolean(options?.excludeYes24);
+  const cacheKey = excludeYes24 ? `cover:${isbn13}:no_yes24` : `cover:${isbn13}`;
+
+  const cached = clientCoverCache.get(cacheKey);
+  if (cached && Date.now() <= cached.expiresAt) {
+    if (cached.info.coverUrl && failedClientImageUrls.has(cached.info.coverUrl)) {
+      // Previously failed image URL in browser; do not return broken URL
+    } else {
+      return cached.info;
+    }
+  }
+
+  const inFlight = clientInFlightCovers.get(cacheKey);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const task = (async (): Promise<BookCoverInfo> => {
+    await acquireClientCoverSlot();
+    try {
+      const url = `/api/books/${encodeURIComponent(isbn13)}/cover${
+        excludeYes24 ? '?exclude=yes24' : ''
+      }`;
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      });
+
+      if (!res.ok) {
+        const ttl = res.status === 429 || res.status >= 500 ? CLIENT_TTL_RATE_LIMIT_MS : CLIENT_TTL_FALLBACK_MS;
+        setClientCachedCover(cacheKey, fallbackInfo, ttl);
+        return fallbackInfo;
+      }
+
+      const payload = (await res.json()) as {
+        isbn13?: string;
+        coverUrl?: string | null;
+        source?: BookCoverSource;
+        sourceUrl?: string | null;
+        status?: string;
+      };
+
+      const safeCoverUrl =
+        isSafeExternalHttpsUrl(payload.coverUrl) &&
+        !failedClientImageUrls.has(payload.coverUrl)
+          ? payload.coverUrl
+          : null;
+
+      const resolvedSource: BookCoverSource =
+        safeCoverUrl &&
+        (payload.source === 'yes24' || payload.source === 'google_books')
+          ? payload.source
+          : 'fallback';
+
+      const info: BookCoverInfo = {
+        isbn13,
+        coverUrl: safeCoverUrl,
+        source: resolvedSource,
+        sourceUrl:
+          resolvedSource !== 'fallback' && isSafeExternalHttpsUrl(payload.sourceUrl)
+            ? payload.sourceUrl
+            : null,
+      };
+
+      const ttl = safeCoverUrl
+        ? CLIENT_TTL_FOUND_MS
+        : payload.status === 'rate_limited'
+          ? CLIENT_TTL_RATE_LIMIT_MS
+          : CLIENT_TTL_FALLBACK_MS;
+
+      setClientCachedCover(cacheKey, info, ttl);
+      if (excludeYes24) {
+        setClientCachedCover(`cover:${isbn13}`, info, ttl);
+      }
+      return info;
+    } catch {
+      setClientCachedCover(cacheKey, fallbackInfo, CLIENT_TTL_RATE_LIMIT_MS);
+      return fallbackInfo;
+    } finally {
+      releaseClientCoverSlot();
+      clientInFlightCovers.delete(cacheKey);
+    }
+  })();
+
+  clientInFlightCovers.set(cacheKey, task);
+  return task;
+}
+
+export async function handleBookCoverLoadError(
+  rawIsbn: string | undefined | null,
+  failedUrl: string,
+  failedSource: BookCoverSource
+): Promise<BookCoverInfo> {
+  const isbn13 = normalizeCoverIsbn13(rawIsbn);
+  if (failedUrl) {
+    failedClientImageUrls.add(failedUrl);
+  }
+
+  if (failedSource === 'yes24' && /^\d{13}$/.test(isbn13)) {
+    return fetchBookCoverInfo(isbn13, { excludeYes24: true });
+  }
+
+  const fallbackInfo: BookCoverInfo = {
+    isbn13,
+    coverUrl: null,
+    source: 'fallback',
+    sourceUrl: null,
+  };
+  if (/^\d{13}$/.test(isbn13)) {
+    setClientCachedCover(`cover:${isbn13}`, fallbackInfo, CLIENT_TTL_FALLBACK_MS);
+  }
+  return fallbackInfo;
+}
+
+export function resolveBookCoverChain(book: Book): BookCoverSourceChain {
+  if (book.isRealData) {
+    return {};
+  }
+  return {
+    yes24Url: book.yes24CoverUrl,
+    googleBooksUrl: book.googleBooksCoverUrl,
+  };
+}
+
+const DETERMINISTIC_AUTHOR_COLORS = [
+  '#D4DFA7',
+  '#B4C9E1',
+  '#C6B7DF',
+  '#DEAFA3',
+  '#BCD3BA',
+  '#E5B5C5',
+  '#B5D6DF',
+  '#E4C6A1',
+  '#E1CF9E',
+  '#BEC9D8',
+];
+
+export function getAuthorFallbackStyle(
+  author: Pick<Author, 'authorId' | 'name' | 'representativeColor'>
+) {
+  const color =
+    author.representativeColor ||
+    DETERMINISTIC_AUTHOR_COLORS[Math.abs(author.authorId) % DETERMINISTIC_AUTHOR_COLORS.length];
+  const initial = author.name.trim().charAt(0) || '?';
+  return { color, initial };
+}
+
+export function searchLibraryCatalog(
+  query: string,
+  books: Book[],
+  authors: Author[],
+  kdcFilter?: KdcCode
+) {
+  const q = query.trim().toLowerCase();
+  const filteredBooks = books.filter((b) => {
+    if (kdcFilter && b.kdcCode !== kdcFilter) return false;
+    if (!q) return true;
+    return (
+      b.title.toLowerCase().includes(q) ||
+      (b.subtitle?.toLowerCase().includes(q) ?? false) ||
+      b.authorNames.some((name) => name.toLowerCase().includes(q)) ||
+      b.isbn.replace(/-/g, '').includes(q.replace(/-/g, '')) ||
+      (b.publisher?.toLowerCase().includes(q) ?? false)
+    );
+  });
+
+  const filteredAuthors = authors.filter((a) => {
+    if (!q) return true;
+    return (
+      a.name.toLowerCase().includes(q) ||
+      (a.englishName?.toLowerCase().includes(q) ?? false)
+    );
+  });
+
+  return { books: filteredBooks, authors: filteredAuthors };
+}
+
+export interface ApiBookDto {
+  isbn: string;
+  title: string;
+  publisher: string | null;
+  publishYear: number | null;
+  kdcCode: KdcCode | null;
+  kdcRawCode: string | null;
+  kdcName: string | null;
+  kdcDetail: string | null;
+  copyCount: number | null;
+  loanCount: number;
+  authors: { authorId: number; name: string; role: string }[];
+}
+
+export interface ApiAuthorDto {
+  authorId: number;
+  name: string;
+  bookCount: number;
+  totalLoans: number;
+  representativeColor: string;
+  primaryKdc: KdcCode | null;
+}
+
+export interface ApiKdcCategoryDto {
+  dbCode: string;
+  code: KdcCode;
+  name: string;
+  color: string;
+  description: string;
+  collectionCount: number;
+  loanCount: number;
+}
+
+export interface PaginatedBooksResult {
+  items: Book[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedAuthorsResult {
+  items: Author[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export function isbnToNumericId(isbn: string): number {
+  const digits = isbn.replace(/[^0-9]/g, '');
+  if (digits.length > 0 && digits.length <= 15) {
+    const num = Number(digits);
+    if (Number.isSafeInteger(num) && num > 0) return num;
+  }
+  let hash = 0;
+  for (let i = 0; i < isbn.length; i += 1) {
+    hash = (hash * 31 + isbn.charCodeAt(i)) >>> 0;
+  }
+  return hash || 1;
+}
+
+export function mapApiBookToBook(dto: ApiBookDto): Book {
+  return {
+    bookId: isbnToNumericId(dto.isbn),
+    isbn: dto.isbn,
+    title: dto.title,
+    authorIds: dto.authors.map((a) => a.authorId),
+    authorNames: dto.authors.map((a) => a.name),
+    authorDetails: dto.authors,
+    publisher: dto.publisher,
+    publishYear: dto.publishYear,
+    kdcCode: dto.kdcCode,
+    kdcName: dto.kdcName ?? '미분류',
+    kdcDetail: dto.kdcDetail,
+    copyCount: dto.copyCount,
+    loanCount: dto.loanCount ?? 0,
+    readingLogCount: 0,
+    isRealData: true,
+  };
+}
+
+export function mapApiAuthorToAuthor(dto: ApiAuthorDto): Author {
+  return {
+    authorId: dto.authorId,
+    name: dto.name,
+    hasVerifiedImage: false,
+    bookCount: dto.bookCount,
+    totalLoans: dto.totalLoans,
+    representativeColor:
+      dto.representativeColor ||
+      DETERMINISTIC_AUTHOR_COLORS[Math.abs(dto.authorId) % DETERMINISTIC_AUTHOR_COLORS.length],
+    primaryKdc: dto.primaryKdc,
+    isRealData: true,
+  };
+}
+
+export class LibraryApiError extends Error {
+  status: number;
+  category?: string;
+
+  constructor(message: string, status = 500, category?: string) {
+    super(message);
+    this.name = 'LibraryApiError';
+    this.status = status;
+    this.category = category;
+  }
+}
+
+async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+
+  if (!res.ok) {
+    let message = '데이터베이스에서 도서 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.';
+    let category: string | undefined;
+    try {
+      const payload = (await res.json()) as {
+        error?: { message?: string; category?: string };
+      };
+      if (payload?.error?.message) {
+        message = payload.error.message;
+      }
+      if (payload?.error?.category) {
+        category = payload.error.category;
+      }
+    } catch {
+      // keep safe generic message
+    }
+    throw new LibraryApiError(message, res.status, category);
+  }
+
+  return (await res.json()) as T;
+}
+
+export async function fetchKdcCategoriesApi(signal?: AbortSignal): Promise<KdcCategory[]> {
+  const data = await fetchJson<{ items: ApiKdcCategoryDto[] }>('/api/kdc', signal);
+  return data.items.map((item) => ({
+    code: item.code,
+    name: item.name,
+    color: item.color,
+    description: item.description,
+    collectionCount: item.collectionCount,
+    loanCount: item.loanCount,
+  }));
+}
+
+export async function fetchPopularBooksApi(
+  kdc?: KdcCode | 'all',
+  limit = 6,
+  signal?: AbortSignal
+): Promise<Book[]> {
+  const params = new URLSearchParams();
+  if (kdc && kdc !== 'all') params.set('kdc', kdc);
+  params.set('limit', String(limit));
+  const data = await fetchJson<{ items: ApiBookDto[] }>(
+    `/api/books/popular?${params.toString()}`,
+    signal
+  );
+  return data.items.map(mapApiBookToBook);
+}
+
+export async function fetchRecentPublishedBooksApi(
+  kdc?: KdcCode | 'all',
+  limit = 6,
+  signal?: AbortSignal
+): Promise<Book[]> {
+  const params = new URLSearchParams();
+  if (kdc && kdc !== 'all') params.set('kdc', kdc);
+  params.set('limit', String(limit));
+  const data = await fetchJson<{ items: ApiBookDto[] }>(
+    `/api/books/recent?${params.toString()}`,
+    signal
+  );
+  return data.items.map(mapApiBookToBook);
+}
+
+export type BookSortOption = 'loans' | 'pub_year' | 'title' | 'copies';
+export type AuthorSortOption = 'loans' | 'books' | 'name';
+
+export async function fetchBooksApi(
+  options: {
+    q?: string;
+    title?: string;
+    author?: string;
+    isbn?: string;
+    publisher?: string;
+    kdc?: KdcCode | string;
+    sort?: BookSortOption;
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedBooksResult> {
+  const params = new URLSearchParams();
+  if (options.q?.trim()) params.set('q', options.q.trim());
+  if (options.title?.trim()) params.set('title', options.title.trim());
+  if (options.author?.trim()) params.set('author', options.author.trim());
+  if (options.isbn?.trim()) params.set('isbn', options.isbn.trim());
+  if (options.publisher?.trim()) params.set('publisher', options.publisher.trim());
+  if (options.kdc && options.kdc !== 'all') params.set('kdc', options.kdc);
+  if (options.sort) params.set('sort', options.sort);
+  if (options.page) params.set('page', String(options.page));
+  if (options.limit) params.set('limit', String(options.limit));
+
+  const data = await fetchJson<{
+    items: ApiBookDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>(`/api/books?${params.toString()}`, signal);
+
+  return {
+    items: data.items.map(mapApiBookToBook),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchBookDetailApi(
+  isbn: string,
+  signal?: AbortSignal
+): Promise<{ book: Book; relatedBooks: Book[] }> {
+  const safeIsbn = encodeURIComponent(isbn.trim());
+  const data = await fetchJson<{ book: ApiBookDto; relatedBooks: ApiBookDto[] }>(
+    `/api/books/${safeIsbn}`,
+    signal
+  );
+  return {
+    book: mapApiBookToBook(data.book),
+    relatedBooks: data.relatedBooks.map(mapApiBookToBook),
+  };
+}
+
+export async function fetchAuthorsApi(
+  options: {
+    q?: string;
+    sort?: AuthorSortOption;
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedAuthorsResult> {
+  const params = new URLSearchParams();
+  if (options.q?.trim()) params.set('q', options.q.trim());
+  if (options.sort) params.set('sort', options.sort);
+  if (options.page) params.set('page', String(options.page));
+  if (options.limit) params.set('limit', String(options.limit));
+
+  const data = await fetchJson<{
+    items: ApiAuthorDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>(`/api/authors?${params.toString()}`, signal);
+
+  return {
+    items: data.items.map(mapApiAuthorToAuthor),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchAuthorDetailApi(
+  authorId: number,
+  page = 1,
+  limit = 24,
+  signal?: AbortSignal
+): Promise<{
+  author: Author;
+  books: Book[];
+  totalBooks: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  const data = await fetchJson<{
+    author: ApiAuthorDto;
+    books: ApiBookDto[];
+    totalBooks: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }>(`/api/authors/${encodeURIComponent(String(authorId))}?${params.toString()}`, signal);
+
+  return {
+    author: mapApiAuthorToAuthor(data.author),
+    books: data.books.map(mapApiBookToBook),
+    totalBooks: data.totalBooks,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export function getFriendlyApiErrorMessage(err: unknown): string {
+  if (err instanceof LibraryApiError) {
+    return err.message;
+  }
+  return '도서관 데이터베이스 연결 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해주세요.';
+}
+
+export type AuthorProfileImageStatus =
+  | 'found'
+  | 'no_image'
+  | 'unverified'
+  | 'license_rejected'
+  | 'not_eligible'
+  | 'rate_limited'
+  | 'timeout'
+  | 'upstream_error';
+
+export interface AuthorProfileImageInfo {
+  authorId: number;
+  name: string | null;
+  wikidataId: string | null;
+  verified: boolean;
+  verificationBasis: string | null;
+  hasVerifiedImage: boolean;
+  imageUrl: string | null;
+  commonsPageUrl: string | null;
+  fileName: string | null;
+  licenseShortName: string | null;
+  licenseUrl: string | null;
+  usageTerms: string | null;
+  artist: string | null;
+  credit: string | null;
+  attributionRequired: boolean;
+  attributionText: string | null;
+  status: AuthorProfileImageStatus;
+}
+
+// 1차 테스트 대상 대표 작가 5인 (한강, 신경숙, 김영하, 무라카미 하루키, 요코야마 미쓰테루)
+const FIRST_PHASE_AUTHOR_IMAGE_IDS = new Set<number>([
+  157771,
+  87636,
+  37231,
+  63195,
+  105580,
+]);
+
+const CLIENT_AUTHOR_MAX_CONCURRENT = 2;
+const CLIENT_AUTHOR_TTL_FOUND_MS = 15 * 60 * 1000;
+const CLIENT_AUTHOR_TTL_ERROR_MS = 60 * 1000;
+
+interface ClientAuthorImageCacheEntry {
+  info: AuthorProfileImageInfo;
+  expiresAt: number;
+}
+
+const clientAuthorImageCache = new Map<number, ClientAuthorImageCacheEntry>();
+const clientAuthorImageInFlight = new Map<number, Promise<AuthorProfileImageInfo>>();
+const failedClientAuthorImageUrls = new Set<string>();
+
+let activeAuthorImageRequests = 0;
+const authorImageWaitQueue: Array<() => void> = [];
+
+function acquireAuthorImageSlot(): Promise<void> {
+  if (activeAuthorImageRequests < CLIENT_AUTHOR_MAX_CONCURRENT) {
+    activeAuthorImageRequests += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    authorImageWaitQueue.push(() => {
+      activeAuthorImageRequests += 1;
+      resolve();
+    });
+  });
+}
+
+function releaseAuthorImageSlot() {
+  activeAuthorImageRequests = Math.max(0, activeAuthorImageRequests - 1);
+  const next = authorImageWaitQueue.shift();
+  if (next) next();
+}
+
+export function isAuthorProfileImageEligible(authorId: number): boolean {
+  return FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId);
+}
+
+function buildNotEligibleAuthorImageInfo(
+  authorId: number,
+  status: AuthorProfileImageStatus = 'not_eligible'
+): AuthorProfileImageInfo {
+  return {
+    authorId,
+    name: null,
+    wikidataId: null,
+    verified: false,
+    verificationBasis: null,
+    hasVerifiedImage: false,
+    imageUrl: null,
+    commonsPageUrl: null,
+    fileName: null,
+    licenseShortName: null,
+    licenseUrl: null,
+    usageTerms: null,
+    artist: null,
+    credit: null,
+    attributionRequired: false,
+    attributionText: null,
+    status,
+  };
+}
+
+export function getCachedAuthorProfileImageSync(
+  authorId: number
+): AuthorProfileImageInfo | null {
+  if (!FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId)) {
+    return buildNotEligibleAuthorImageInfo(authorId, 'not_eligible');
+  }
+  const entry = clientAuthorImageCache.get(authorId);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    clientAuthorImageCache.delete(authorId);
+    return null;
+  }
+  if (entry.info.imageUrl && failedClientAuthorImageUrls.has(entry.info.imageUrl)) {
+    return buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
+  }
+  return entry.info;
+}
+
+export function markAuthorProfileImageFailed(
+  authorId: number,
+  failedUrl: string
+): AuthorProfileImageInfo {
+  if (failedUrl) {
+    failedClientAuthorImageUrls.add(failedUrl);
+  }
+  const fallback = buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
+  clientAuthorImageCache.set(authorId, {
+    info: fallback,
+    expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
+  });
+  return fallback;
+}
+
+export async function fetchAuthorProfileImage(
+  authorId: number
+): Promise<AuthorProfileImageInfo> {
+  if (!FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId)) {
+    return buildNotEligibleAuthorImageInfo(authorId, 'not_eligible');
+  }
+
+  const cached = getCachedAuthorProfileImageSync(authorId);
+  if (cached) {
+    return cached;
+  }
+
+  const inFlight = clientAuthorImageInFlight.get(authorId);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const task = (async (): Promise<AuthorProfileImageInfo> => {
+    await acquireAuthorImageSlot();
+    try {
+      const res = await fetch(
+        `/api/authors/${encodeURIComponent(String(authorId))}/profile-image`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        }
+      );
+
+      if (!res.ok) {
+        const errInfo = buildNotEligibleAuthorImageInfo(
+          authorId,
+          res.status === 429 ? 'rate_limited' : 'upstream_error'
+        );
+        clientAuthorImageCache.set(authorId, {
+          info: errInfo,
+          expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
+        });
+        return errInfo;
+      }
+
+      const payload = (await res.json()) as Partial<AuthorProfileImageInfo>;
+      const safeImageUrl =
+        isSafeExternalHttpsUrl(payload.imageUrl) &&
+        !failedClientAuthorImageUrls.has(payload.imageUrl)
+          ? payload.imageUrl
+          : null;
+
+      const hasVerifiedImage = Boolean(payload.hasVerifiedImage && safeImageUrl);
+      const info: AuthorProfileImageInfo = {
+        authorId,
+        name: payload.name ?? null,
+        wikidataId: payload.wikidataId ?? null,
+        verified: Boolean(payload.verified),
+        verificationBasis: payload.verificationBasis ?? null,
+        hasVerifiedImage,
+        imageUrl: hasVerifiedImage ? safeImageUrl : null,
+        commonsPageUrl: isSafeExternalHttpsUrl(payload.commonsPageUrl)
+          ? payload.commonsPageUrl
+          : null,
+        fileName: payload.fileName ?? null,
+        licenseShortName: payload.licenseShortName ?? null,
+        licenseUrl: isSafeExternalHttpsUrl(payload.licenseUrl)
+          ? payload.licenseUrl
+          : null,
+        usageTerms: payload.usageTerms ?? null,
+        artist: payload.artist ?? null,
+        credit: payload.credit ?? null,
+        attributionRequired: Boolean(payload.attributionRequired),
+        attributionText: payload.attributionText ?? null,
+        status: payload.status ?? (hasVerifiedImage ? 'found' : 'no_image'),
+      };
+
+      const ttl =
+        info.status === 'found' || info.status === 'no_image'
+          ? CLIENT_AUTHOR_TTL_FOUND_MS
+          : CLIENT_AUTHOR_TTL_ERROR_MS;
+
+      clientAuthorImageCache.set(authorId, {
+        info,
+        expiresAt: Date.now() + ttl,
+      });
+      return info;
+    } catch {
+      const errInfo = buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
+      clientAuthorImageCache.set(authorId, {
+        info: errInfo,
+        expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
+      });
+      return errInfo;
+    } finally {
+      releaseAuthorImageSlot();
+      clientAuthorImageInFlight.delete(authorId);
+    }
+  })();
+
+  clientAuthorImageInFlight.set(authorId, task);
+  return task;
+}
+

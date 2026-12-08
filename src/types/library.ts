@@ -1,0 +1,393 @@
+// Types aligned 1:1 with the 17 TiDB Cloud `reading_wrapped` tables + public library portal extensions
+
+export type KdcCode =
+  | '000'
+  | '100'
+  | '200'
+  | '300'
+  | '400'
+  | '500'
+  | '600'
+  | '700'
+  | '800'
+  | '900';
+
+export interface KdcCategory {
+  code: KdcCode;
+  name: string;
+  color: string;
+  description: string;
+  collectionCount: number;
+  loanCount: number;
+}
+
+export interface Author {
+  authorId: number;
+  name: string;
+  englishName?: string;
+  wikidataId?: string;
+  profileImageUrl?: string;
+  hasVerifiedImage: boolean;
+  bio?: string;
+  nationality?: string;
+  monthlyReaders?: number;
+  followerCount?: number;
+  bookCount?: number;
+  totalLoans?: number;
+  representativeColor: string;
+  primaryKdc: KdcCode | null;
+  isRealData?: boolean;
+}
+
+export interface BookAuthorLink {
+  authorId: number;
+  name: string;
+  role: string;
+}
+
+export interface Book {
+  bookId: number;
+  isbn: string;
+  title: string;
+  subtitle?: string;
+  authorIds: number[];
+  authorNames: string[];
+  authorDetails?: BookAuthorLink[];
+  publisher: string | null;
+  publishYear: number | null;
+  kdcCode: KdcCode | null;
+  kdcName: string;
+  kdcDetail?: string | null;
+  copyCount?: number | null;
+  pages?: number;
+  description?: string;
+  yes24CoverUrl?: string;
+  googleBooksCoverUrl?: string;
+  loanCount: number;
+  readingLogCount: number;
+  isRecentRelease?: boolean;
+  trendingRank?: number;
+  librarianPick?: boolean;
+  targetAge?: '어린이' | '청소년' | '성인' | '전연령';
+  isRealData?: boolean;
+}
+
+export interface LibrarianCuration {
+  curationId: number;
+  title: string;
+  themeTag: string;
+  targetAudience: '전연령' | '어린이' | '청소년' | '성인' | '직장인';
+  monthLabel: string;
+  summary: string;
+  librarianReason: string;
+  accentColor: string;
+  bookIds: number[];
+}
+
+export interface LibraryCollection {
+  libraryId: number;
+  ownerMemberId: number;
+  ownerNickname: string;
+  title: string;
+  description: string;
+  isPublic: boolean;
+  bookIds: number[];
+  saveCount: number;
+  createdAt: string;
+  updatedAt: string;
+  curatorTag?: string;
+  accentColor?: string;
+}
+
+export type CommunityCategoryType =
+  | 'author'
+  | 'kdc'
+  | 'free'
+  | 'review'
+  | 'recommend'
+  | 'discussion'
+  | 'club-review'
+  | 'program-review'
+  | 'qna';
+
+export interface Community {
+  communityId: number;
+  type: CommunityCategoryType;
+  name: string;
+  description: string;
+  authorId?: number;
+  kdcCode?: KdcCode;
+  memberCount: number;
+}
+
+export interface CommunityPost {
+  postId: number;
+  communityId: number;
+  memberId: number;
+  memberNickname: string;
+  boardTag: '자유이야기' | '독후감·서평' | '책추천나눔' | '독서토론' | '모임후기' | '프로그램후기' | '질문답변';
+  title: string;
+  content: string;
+  recommendedBookId?: number;
+  likeCount: number;
+  createdAt: string;
+  isLikedByMe?: boolean;
+}
+
+export interface PostComment {
+  commentId: number;
+  postId: number;
+  memberId: number;
+  memberNickname: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface LoanRecord {
+  loanId: number;
+  memberId: number;
+  bookId: number;
+  loanDate: string;
+  dueDate: string;
+  returnDate?: string;
+  status: '대출 중' | '반납 완료';
+  extendedCount?: number;
+}
+
+export interface BookReservation {
+  reservationId: number;
+  memberId: number;
+  bookId: number;
+  reservedAt: string;
+  queueOrder: number;
+  status: '대기 중' | '대출 가능';
+}
+
+export interface HopeBookRequest {
+  requestId: number;
+  memberId: number;
+  title: string;
+  author: string;
+  publisher: string;
+  isbn: string;
+  reason: string;
+  requestedAt: string;
+  status: '접수(시연)' | '검토 중(시연)' | '소장 결정(시연)';
+}
+
+export interface ReadingLog {
+  logId: number;
+  memberId: number;
+  bookId: number;
+  readDate: string;
+  status: '완독' | '읽는 중' | '발췌 독서';
+  rating: number;
+  note: string;
+  createdAt: string;
+}
+
+export type AgeGroup = '10대' | '20대' | '30대' | '40대' | '50대 이상';
+
+export interface MemberProfile {
+  memberId: number;
+  loginId: string;
+  nickname: string;
+  email: string;
+  ageGroup: AgeGroup;
+  favoriteAuthorIds: number[];
+  wishlistBookIds: number[];
+  joinedCommunityIds: number[];
+  savedLibraryIds: number[];
+  appliedProgramIds: number[];
+  joinedAt: string;
+}
+
+export interface MonthlyActivityPoint {
+  month: string;
+  loans: number;
+  readingLogs: number;
+}
+
+export interface LibraryWrappedSummary {
+  hasEnoughData: boolean;
+  periodLabel: string;
+  uniqueBookCount: number;
+  loanCount: number;
+  readingLogCount: number;
+  topKdcCategories: { code: KdcCode; name: string; count: number; color: string }[];
+  topAuthors: { authorId: number; name: string; count: number }[];
+  monthlyActivity: MonthlyActivityPoint[];
+  activityPercentile: number;
+  activityRankLabel: string;
+  averagePublishYear: number;
+  readingAge: number;
+  readingAgeComment: string;
+  tasteSummaryTitle: string;
+  tasteSummaryDescription: string;
+  topBookIds: number[];
+}
+
+export type NoticeCategory = '공지' | '운영·휴관' | '프로그램·행사' | '시스템·서비스' | '장서·시설';
+
+export interface LibraryNotice {
+  noticeId: number;
+  category: NoticeCategory;
+  title: string;
+  department: string;
+  publishedAt: string;
+  isPinned: boolean;
+  views: number;
+  summary: string;
+  content: string[];
+  operationPeriod: string;
+  targetAudience: string;
+  howToUse: string;
+  howToApply: string;
+  precautions: string[];
+}
+
+export type ProgramStatus = '모집 예정' | '접수 중' | '접수 마감' | '운영 종료';
+export type ProgramCategory =
+  | '독서문화'
+  | '작가와의 만남'
+  | '북토크·강연'
+  | '어린이'
+  | '청소년'
+  | '성인'
+  | '독서동아리'
+  | '전시·문화행사';
+
+export interface LibraryProgram {
+  programId: number;
+  category: ProgramCategory;
+  title: string;
+  targetAudience: string;
+  operationPeriod: string;
+  registrationPeriod: string;
+  location: string;
+  capacity: number;
+  enrolledCount: number;
+  status: ProgramStatus;
+  accentColor: string;
+  summary: string;
+  purpose: string;
+  activities: string[];
+  sessions: { session: string; date: string; topic: string }[];
+  materials: string;
+  fee: string;
+  applyProcess: string;
+  precautions: string[];
+}
+
+export interface LibraryCalendarEvent {
+  eventId: number;
+  date: string; // YYYY-MM-DD
+  type: '정기 휴관' | '프로그램' | '작가 행사' | '전시' | '접수 기간' | '특별 운영';
+  title: string;
+  location: string;
+  time: string;
+  description: string;
+  linkedProgramId?: number;
+}
+
+export interface FaqItem {
+  faqId: number;
+  category: '회원가입·계정' | '대출·반납·예약' | '희망도서·전자자료' | '시설·프로그램' | '서재·결산 서비스';
+  question: string;
+  answer: string;
+}
+
+export type AboutSection =
+  | 'intro'
+  | 'greeting'
+  | 'vision'
+  | 'history'
+  | 'organization'
+  | 'facilities'
+  | 'hours'
+  | 'directions';
+
+export type ExploreTab =
+  | 'all'
+  | 'new'
+  | 'popular'
+  | 'kdc'
+  | 'authors'
+  | 'isbn'
+  | 'ebooks'
+  | 'academic';
+
+export type CurationTab =
+  | 'librarian'
+  | 'monthly'
+  | 'age'
+  | 'kdc'
+  | 'themes'
+  | 'authors'
+  | 'personalized'
+  | 'favorite-authors';
+
+export type ServiceSection =
+  | 'membership'
+  | 'loans'
+  | 'reservation'
+  | 'hope'
+  | 'interlibrary'
+  | 'elibrary'
+  | 'smart'
+  | 'donation'
+  | 'devices'
+  | 'print'
+  | 'lost';
+
+export type NoticeTab =
+  | 'notices'
+  | 'news'
+  | 'events'
+  | 'closed'
+  | 'schedule'
+  | 'faq'
+  | 'inquiry'
+  | 'wish';
+
+export type MyLibraryTab =
+  | 'overview'
+  | 'loans'
+  | 'reservations'
+  | 'hope'
+  | 'wishlist'
+  | 'authors'
+  | 'libraries'
+  | 'saved'
+  | 'logs'
+  | 'communities'
+  | 'activity'
+  | 'programs'
+  | 'settings';
+
+export type AppRoute =
+  | { name: 'home' }
+  | { name: 'about'; section?: AboutSection }
+  | { name: 'explore'; kdc?: KdcCode; tab?: ExploreTab }
+  | { name: 'search'; query: string }
+  | { name: 'curation'; tab?: CurationTab; curationId?: number }
+  | { name: 'services'; section?: ServiceSection }
+  | { name: 'programs'; category?: ProgramCategory | 'all'; programId?: number; view?: 'list' | 'calendar' }
+  | {
+      name: 'communities';
+      tab?: 'feed' | 'popular' | 'latest' | 'joined' | 'directory';
+      selectedCommunityId?: number;
+      boardFilter?: string;
+      postId?: number;
+    }
+  | { name: 'notices'; tab?: NoticeTab; noticeId?: number }
+  | { name: 'my-library'; tab?: MyLibraryTab }
+  | { name: 'reading-logs' }
+  | { name: 'book'; bookId: number; isbn?: string }
+  | { name: 'author'; authorId: number }
+  | { name: 'libraries' }
+  | { name: 'library'; libraryId: number }
+  | { name: 'wrapped' }
+  | { name: 'sitemap' }
+  | { name: 'legal'; doc: 'privacy' | 'terms' | 'email-policy' | 'regulations' | 'accessibility' }
+  | { name: 'admin' };

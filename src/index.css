@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #f5f7fa;
+    --bg-surface: #ffffff;
+    --bg-sidebar: #eaf2f8;
+    --bg-elevated: #f5f7fa;
+    --bg-selected: #d5e7f5;
+    --bg-hover: #eaf2f8;
+    --brand-primary: #006eb5;
+    --brand-secondary: #3445b4;
+    --brand-navy: #183b60;
+    --accent: #006eb5;
+    --accent-hover: #183b60;
+    --text-primary: #212529;
+    --text-secondary: #64748b;
+    --border-subtle: #dde4ec;
+    --status-error: #c62828;
+    --status-success: #287a50;
+  }
+
+  .dark {
+    --bg-canvas: #080808;
+    --bg-surface: #141414;
+    --bg-sidebar: #16181c;
+    --bg-elevated: #252525;
+    --bg-selected: #252525;
+    --bg-hover: #2f2f2f;
+    --brand-primary: #006eb5;
+    --brand-secondary: #3445b4;
+    --brand-navy: #7cc4fa;
+    --accent: #c9f56a;
+    --accent-hover: #d8fa8a;
+    --text-primary: #f5f5f5;
+    --text-secondary: #a7a7a7;
+    --border-subtle: rgba(255, 255, 255, 0.1);
+    --status-error: #f87171;
+    --status-success: #4ade80;
+  }
+
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Pretendard", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+}
+
+.font-display {
+  font-family: "Inter", "Pretendard", sans-serif;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", "Pretendard", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.library-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.library-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.library-scroll::-webkit-scrollbar-thumb {
+  background: rgba(24, 59, 96, 0.18);
+  border-radius: 9999px;
+}
+
+.library-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 110, 181, 0.36);
+}
+
+.dark .library-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dark .library-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
