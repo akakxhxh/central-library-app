@@ -12,7 +12,12 @@ import { Author } from '../../types/library';
 interface AuthorAvatarProps {
   author: Pick<
     Author,
-    'authorId' | 'name' | 'profileImageUrl' | 'hasVerifiedImage' | 'representativeColor'
+    | 'authorId'
+    | 'canonicalAuthorId'
+    | 'name'
+    | 'profileImageUrl'
+    | 'hasVerifiedImage'
+    | 'representativeColor'
   >;
   sizeClass?: string;
   textClass?: string;
@@ -32,34 +37,35 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
   const onImageResolvedRef = useRef(onImageResolved);
   onImageResolvedRef.current = onImageResolved;
 
-  const eligible = isAuthorProfileImageEligible(author.authorId);
-  const prevAuthorIdRef = useRef<number>(author.authorId);
+  const targetAuthorId = author.canonicalAuthorId ?? author.authorId;
+  const eligible = isAuthorProfileImageEligible(targetAuthorId);
+  const prevAuthorIdRef = useRef<number>(targetAuthorId);
 
   const [inView, setInView] = useState<boolean>(
     () => Boolean(priority) || typeof IntersectionObserver === 'undefined'
   );
   const [imageInfo, setImageInfo] = useState<AuthorProfileImageInfo | null>(() =>
-    eligible ? getCachedAuthorProfileImageSync(author.authorId) : null
+    eligible ? getCachedAuthorProfileImageSync(targetAuthorId) : null
   );
   const [imgLoaded, setImgLoaded] = useState<boolean>(false);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
 
-  // Reset state only when authorId actually changes
+  // Reset state only when targetAuthorId actually changes
   useEffect(() => {
-    if (prevAuthorIdRef.current === author.authorId) {
+    if (prevAuthorIdRef.current === targetAuthorId) {
       if (priority || typeof IntersectionObserver === 'undefined') {
         setInView(true);
       }
       return;
     }
-    prevAuthorIdRef.current = author.authorId;
-    setImageInfo(eligible ? getCachedAuthorProfileImageSync(author.authorId) : null);
+    prevAuthorIdRef.current = targetAuthorId;
+    setImageInfo(eligible ? getCachedAuthorProfileImageSync(targetAuthorId) : null);
     setImgLoaded(false);
     setImgFailed(false);
     if (priority || typeof IntersectionObserver === 'undefined') {
       setInView(true);
     }
-  }, [author.authorId, eligible, priority]);
+  }, [targetAuthorId, eligible, priority]);
 
   // Lazy-load observer so offscreen avatars wait until near viewport
   useEffect(() => {
@@ -81,20 +87,20 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [eligible, inView, priority, author.authorId]);
+  }, [eligible, inView, priority, targetAuthorId]);
 
   // Fetch verified author profile image for visible authors
   useEffect(() => {
     if (!eligible || !inView) return;
 
-    const existing = getCachedAuthorProfileImageSync(author.authorId);
+    const existing = getCachedAuthorProfileImageSync(targetAuthorId);
     if (existing) {
       setImageInfo(existing);
       return;
     }
 
     const controller = new AbortController();
-    fetchAuthorProfileImage(author.authorId, controller.signal)
+    fetchAuthorProfileImage(targetAuthorId, controller.signal)
       .then((info) => {
         if (controller.signal.aborted) return;
         setImageInfo(info);
@@ -106,7 +112,7 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
     return () => {
       controller.abort();
     };
-  }, [eligible, inView, author.authorId]);
+  }, [eligible, inView, targetAuthorId]);
 
   const directPropUrl =
     author.profileImageUrl && author.hasVerifiedImage ? author.profileImageUrl : null;
@@ -121,9 +127,9 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
     if (!activeUrl) return;
     setImgLoaded(false);
     setImgFailed(true);
-    const fallback = markAuthorProfileImageFailed(author.authorId, activeUrl);
+    const fallback = markAuthorProfileImageFailed(targetAuthorId, activeUrl);
     setImageInfo(fallback);
-  }, [activeUrl, author.authorId]);
+  }, [activeUrl, targetAuthorId]);
 
   // Sync browser-cached images that completed synchronously on mount
   useEffect(() => {
@@ -150,7 +156,10 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
     onImageResolvedRef.current?.(null);
   }, [activeUrl, imgLoaded, imageInfo]);
 
-  const { color, initial } = getAuthorFallbackStyle(author);
+  const { color, initial } = getAuthorFallbackStyle({
+    ...author,
+    authorId: targetAuthorId,
+  });
 
   return (
     <div

@@ -21,11 +21,30 @@ export interface KdcCategory {
   loanCount: number;
 }
 
+export type AuthorIdentityStatus = 'verified' | 'uncertain' | 'original';
+
+export interface AuthorVariantLink {
+  authorId: number;
+  name: string;
+  variantType: string;
+}
+
 export interface Author {
   authorId: number;
+  canonicalAuthorId?: number;
   name: string;
   englishName?: string;
   wikidataId?: string;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus;
+  originalName?: string | null;
+  entityType?: string | null;
+  birthYear?: number | null;
+  deathYear?: number | null;
+  lcAuthorityId?: string | null;
+  nlAuthorityId?: string | null;
+  sourceUrl?: string | null;
+  verifiedVariants?: AuthorVariantLink[];
   profileImageUrl?: string;
   hasVerifiedImage: boolean;
   bio?: string;
@@ -43,6 +62,10 @@ export interface BookAuthorLink {
   authorId: number;
   name: string;
   role: string;
+  canonicalAuthorId?: number;
+  canonicalName?: string;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus;
 }
 
 export interface Book {

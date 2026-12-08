@@ -165,17 +165,41 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
 
   const book = loadedBook;
 
-  const bookAuthors: Author[] =
-    book.authorDetails && book.authorDetails.length > 0
-      ? book.authorDetails.map((ad) => ({
+  type BookAuthorItem = Author & {
+    displayRole?: string;
+    canonicalName?: string;
+  };
+
+  const bookAuthors: BookAuthorItem[] = (() => {
+    if (book.authorDetails && book.authorDetails.length > 0) {
+      const result: BookAuthorItem[] = [];
+      const seenVerifiedCanonical = new Set<number>();
+
+      for (const ad of book.authorDetails) {
+        const canonicalId = ad.canonicalAuthorId ?? ad.authorId;
+        if (ad.identityStatus === 'verified') {
+          if (seenVerifiedCanonical.has(canonicalId)) continue;
+          seenVerifiedCanonical.add(canonicalId);
+        }
+        result.push({
           authorId: ad.authorId,
+          canonicalAuthorId: canonicalId,
           name: ad.name,
+          canonicalName: ad.canonicalName,
+          authorityId: ad.authorityId,
+          identityStatus: ad.identityStatus,
+          displayRole: ad.role,
           hasVerifiedImage: false,
           representativeColor: '',
           primaryKdc: book.kdcCode,
           isRealData: true,
-        }))
-      : authors.filter((a) => book.authorIds.includes(a.authorId));
+        });
+      }
+      return result;
+    }
+
+    return authors.filter((a) => book.authorIds.includes(a.authorId));
+  })();
 
   const kdcColor = (book.kdcCode && KDC_COLOR_MAP[book.kdcCode]) || '#D5E7F5';
 
@@ -292,13 +316,14 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
               </span>
             ) : (
               bookAuthors.map((author, idx) => {
-                const roleLabel = book.authorDetails?.[idx]?.role;
+                const roleLabel = author.displayRole;
+                const targetAuthorId = author.canonicalAuthorId ?? author.authorId;
                 return (
                   <button
                     key={`${author.authorId}-${idx}`}
                     type="button"
                     onClick={() =>
-                      onNavigate({ name: 'author', authorId: author.authorId })
+                      onNavigate({ name: 'author', authorId: targetAuthorId })
                     }
                     className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#EAF2F8] py-1 pl-1 pr-3 text-xs font-semibold text-[#183B60] transition-colors hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
                   >
@@ -526,7 +551,8 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
               <RelatedAuthorCard
                 key={`${author.authorId}-${idx}`}
                 author={author}
-                roleLabel={book.authorDetails?.[idx]?.role}
+                roleLabel={author.displayRole}
+                canonicalName={author.canonicalName}
                 onSelect={(id) => onNavigate({ name: 'author', authorId: id })}
               />
             ))}

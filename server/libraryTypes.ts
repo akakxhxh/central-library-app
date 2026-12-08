@@ -10,6 +10,14 @@ export type UiKdcCode =
   | '800'
   | '900';
 
+export type AuthorIdentityStatus = 'verified' | 'uncertain' | 'original';
+
+export interface ApiAuthorVariant {
+  authorId: number;
+  name: string;
+  variantType: string;
+}
+
 export interface ApiKdcCategory {
   dbCode: string;
   code: UiKdcCode;
@@ -24,6 +32,10 @@ export interface ApiBookAuthor {
   authorId: number;
   name: string;
   role: string;
+  canonicalAuthorId?: number;
+  canonicalName?: string;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus;
 }
 
 export interface ApiBook {
@@ -47,6 +59,17 @@ export interface ApiAuthor {
   totalLoans: number;
   representativeColor: string;
   primaryKdc: UiKdcCode | null;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus;
+  originalName?: string | null;
+  entityType?: string | null;
+  birthYear?: number | null;
+  deathYear?: number | null;
+  wikidataId?: string | null;
+  lcAuthorityId?: string | null;
+  nlAuthorityId?: string | null;
+  sourceUrl?: string | null;
+  verifiedVariants?: ApiAuthorVariant[];
 }
 
 export interface ApiPaginatedBooksResponse {
@@ -77,4 +100,6 @@ export interface ApiAuthorDetailResponse {
   page: number;
   limit: number;
   totalPages: number;
+  resolvedFromAuthorId?: number;
+  redirectedToCanonical?: boolean;
 }

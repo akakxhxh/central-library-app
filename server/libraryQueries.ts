@@ -3,12 +3,14 @@ import { getDbPool } from './db.ts';
 import type {
   ApiAuthor,
   ApiAuthorDetailResponse,
+  ApiAuthorVariant,
   ApiBook,
   ApiBookAuthor,
   ApiBookDetailResponse,
   ApiKdcCategory,
   ApiPaginatedAuthorsResponse,
   ApiPaginatedBooksResponse,
+  AuthorIdentityStatus,
   UiKdcCode,
 } from './libraryTypes.ts';
 
@@ -103,10 +105,10 @@ const BOOK_SORT_SQL: Record<BookSortKey, string> = {
     'COALESCE(bp.copy_count, 0) DESC, COALESCE(bp.total_loans, 0) DESC, b.isbn13 ASC',
 };
 
-const AUTHOR_SORT_SQL: Record<AuthorSortKey, string> = {
-  loans: 'total_loans DESC, book_count DESC, a.author_id ASC',
-  books: 'book_count DESC, total_loans DESC, a.author_id ASC',
-  name: 'a.author_name ASC, a.author_id ASC',
+const AUTHOR_CACHE_SORT_SQL: Record<AuthorSortKey, string> = {
+  loans: 'c.total_loans DESC, c.canonical_author_id ASC',
+  books: 'c.book_count DESC, c.canonical_author_id ASC',
+  name: 'c.canonical_author_name ASC, c.canonical_author_id ASC',
 };
 
 // Short-lived in-memory cache for expensive read-only catalog aggregations
@@ -197,6 +199,10 @@ interface BookAuthorJoinedRow extends RowDataPacket {
   author_id: number;
   author_name: string;
   role: string | null;
+  canonical_author_id: number | null;
+  canonical_author_name: string | null;
+  authority_id: number | null;
+  verification_status: string | null;
 }
 
 interface CountRow extends RowDataPacket {
@@ -210,11 +216,45 @@ interface KdcRow extends RowDataPacket {
   loan_count: number;
 }
 
-interface AuthorJoinedRow extends RowDataPacket {
-  author_id: number;
-  author_name: string;
+interface AuthorCacheRow extends RowDataPacket {
+  canonical_author_id: number;
+  canonical_author_name: string;
   book_count: number;
   total_loans: number;
+}
+
+interface AuthorIdentityRow extends RowDataPacket {
+  original_author_id: number;
+  original_author_name: string;
+  canonical_author_id: number;
+  canonical_author_name: string;
+  authority_id: number | null;
+  identity_status: string;
+}
+
+interface AuthorAuthorityRow extends RowDataPacket {
+  authority_id: number;
+  preferred_author_id: number;
+  preferred_name: string;
+  original_name: string | null;
+  entity_type: string | null;
+  birth_year: number | null;
+  death_year: number | null;
+  wikidata_qid: string | null;
+  lc_authority_id: string | null;
+  nl_authority_id: string | null;
+  source_url: string | null;
+}
+
+interface AuthorVariantMapRow extends RowDataPacket {
+  author_id: number;
+  authority_id: number;
+  author_name: string;
+  name_variant_type: string;
+}
+
+interface AuthorPrimaryKdcRow extends RowDataPacket {
+  author_id: number;
   primary_kdc: string | null;
 }
 
@@ -226,9 +266,18 @@ async function hydrateBooksWithAuthors(rows: BookJoinedRow[]): Promise<ApiBook[]
   const placeholders = isbns.map(() => '?').join(', ');
 
   const [authorRows] = await pool.query<BookAuthorJoinedRow[]>(
-    `SELECT ba.isbn13, a.author_id, a.author_name, ba.role
+    `SELECT ba.isbn13,
+            a.author_id,
+            a.author_name,
+            ba.role,
+            CASE WHEN m.verification_status = 'verified' THEN aa.preferred_author_id ELSE NULL END AS canonical_author_id,
+            CASE WHEN m.verification_status = 'verified' THEN aa.preferred_name ELSE NULL END AS canonical_author_name,
+            CASE WHEN m.verification_status = 'verified' THEN aa.authority_id ELSE NULL END AS authority_id,
+            m.verification_status
      FROM book_authors ba
      INNER JOIN authors a ON a.author_id = ba.author_id
+     LEFT JOIN author_authority_map m ON m.author_id = a.author_id
+     LEFT JOIN author_authorities aa ON aa.authority_id = m.authority_id
      WHERE ba.isbn13 IN (${placeholders})
      ORDER BY ba.isbn13 ASC,
               CASE WHEN ba.role = '지은이' THEN 0 ELSE 1 END ASC,
@@ -239,10 +288,27 @@ async function hydrateBooksWithAuthors(rows: BookJoinedRow[]): Promise<ApiBook[]
   const authorsByIsbn = new Map<string, ApiBookAuthor[]>();
   for (const row of authorRows) {
     const list = authorsByIsbn.get(row.isbn13) ?? [];
+    const origId = Number(row.author_id);
+    const isVerified =
+      row.verification_status === 'verified' && row.canonical_author_id !== null;
+    const identityStatus: AuthorIdentityStatus = isVerified
+      ? 'verified'
+      : row.verification_status === 'uncertain'
+        ? 'uncertain'
+        : 'original';
+
     list.push({
-      authorId: Number(row.author_id),
+      authorId: origId,
       name: row.author_name,
       role: row.role?.trim() || '지은이',
+      canonicalAuthorId: isVerified ? Number(row.canonical_author_id) : origId,
+      canonicalName:
+        isVerified && row.canonical_author_name
+          ? row.canonical_author_name
+          : row.author_name,
+      authorityId:
+        isVerified && row.authority_id !== null ? Number(row.authority_id) : null,
+      identityStatus,
     });
     authorsByIsbn.set(row.isbn13, list);
   }
@@ -656,16 +722,166 @@ export async function fetchBookDetailByIsbn(
   return { book, relatedBooks };
 }
 
-function mapAuthorRow(row: AuthorJoinedRow): ApiAuthor {
-  const id = Number(row.author_id);
-  return {
-    authorId: id,
-    name: row.author_name,
-    bookCount: Number(row.book_count ?? 0),
-    totalLoans: Number(row.total_loans ?? 0),
-    representativeColor: AUTHOR_COLORS[Math.abs(id) % AUTHOR_COLORS.length],
-    primaryKdc: mapDbKdcToUiCode(row.primary_kdc),
-  };
+function buildAuthorColor(authorId: number): string {
+  return AUTHOR_COLORS[Math.abs(authorId) % AUTHOR_COLORS.length];
+}
+
+/**
+ * Hydrate KDC and verified authority metadata for ONLY the final paged canonical authors (6~48 rows),
+ * keeping author_statistics_cache list/search queries fast without scanning full book_authors tables.
+ */
+async function hydratePagedCanonicalAuthors(
+  cacheRows: AuthorCacheRow[]
+): Promise<ApiAuthor[]> {
+  if (cacheRows.length === 0) return [];
+
+  const pool = getDbPool();
+  const canonicalIds = cacheRows.map((r) => Number(r.canonical_author_id));
+  const idPlaceholders = canonicalIds.map(() => '?').join(', ');
+
+  // 1. Fetch verified author_authorities metadata for canonical IDs on this page
+  const [authRows] = await pool.query<AuthorAuthorityRow[]>(
+    `SELECT authority_id,
+            preferred_author_id,
+            preferred_name,
+            original_name,
+            entity_type,
+            birth_year,
+            death_year,
+            wikidata_qid,
+            lc_authority_id,
+            nl_authority_id,
+            source_url
+     FROM author_authorities
+     WHERE preferred_author_id IN (${idPlaceholders})`,
+    canonicalIds
+  );
+
+  // Also check if any canonical ID has an uncertain map entry (to report identityStatus accurately without merging)
+  const [mapStatusRows] = await pool.query<
+    (RowDataPacket & { author_id: number; verification_status: string })[]
+  >(
+    `SELECT author_id, verification_status
+     FROM author_authority_map
+     WHERE author_id IN (${idPlaceholders})`,
+    canonicalIds
+  );
+
+  const statusByAuthorId = new Map<number, string>();
+  for (const row of mapStatusRows) {
+    statusByAuthorId.set(Number(row.author_id), row.verification_status);
+  }
+
+  const authByPreferredId = new Map<number, AuthorAuthorityRow>();
+  const verifiedAuthIds: number[] = [];
+  for (const row of authRows) {
+    const prefId = Number(row.preferred_author_id);
+    if (statusByAuthorId.get(prefId) === 'verified') {
+      authByPreferredId.set(prefId, row);
+      verifiedAuthIds.push(Number(row.authority_id));
+    }
+  }
+
+  // 2. Fetch all verified variant author_ids for verified authorities on this page (to resolve primaryKdc cleanly)
+  const variantIdsByCanonical = new Map<number, number[]>();
+  for (const id of canonicalIds) {
+    variantIdsByCanonical.set(id, [id]);
+  }
+
+  if (verifiedAuthIds.length > 0) {
+    const authPlaceholders = verifiedAuthIds.map(() => '?').join(', ');
+    const [variantRows] = await pool.query<AuthorVariantMapRow[]>(
+      `SELECT m.author_id,
+              m.authority_id,
+              a.author_name,
+              m.name_variant_type
+       FROM author_authority_map m
+       INNER JOIN authors a ON a.author_id = m.author_id
+       WHERE m.authority_id IN (${authPlaceholders})
+         AND m.verification_status = 'verified'`,
+      verifiedAuthIds
+    );
+
+    const prefByAuthId = new Map<number, number>();
+    for (const [prefId, row] of authByPreferredId.entries()) {
+      prefByAuthId.set(Number(row.authority_id), prefId);
+    }
+
+    for (const v of variantRows) {
+      const prefId = prefByAuthId.get(Number(v.authority_id));
+      if (prefId !== undefined) {
+        const list = variantIdsByCanonical.get(prefId) ?? [prefId];
+        const vid = Number(v.author_id);
+        if (!list.includes(vid)) list.push(vid);
+        variantIdsByCanonical.set(prefId, list);
+      }
+    }
+  }
+
+  // 3. Batch-fetch primary_kdc across all involved author_ids using indexed book_authors.author_id
+  const allAuthorIds = Array.from(
+    new Set(Array.from(variantIdsByCanonical.values()).flat())
+  );
+  const kdcByAuthorId = new Map<number, string>();
+  if (allAuthorIds.length > 0) {
+    const kdcPlaceholders = allAuthorIds.map(() => '?').join(', ');
+    const [kdcRows] = await pool.query<AuthorPrimaryKdcRow[]>(
+      `SELECT ba.author_id, MIN(b.kdc_code) AS primary_kdc
+       FROM book_authors ba
+       INNER JOIN books b ON b.isbn13 = ba.isbn13
+       WHERE ba.author_id IN (${kdcPlaceholders})
+         AND b.kdc_code IS NOT NULL
+       GROUP BY ba.author_id`,
+      allAuthorIds
+    );
+    for (const r of kdcRows) {
+      if (r.primary_kdc) {
+        kdcByAuthorId.set(Number(r.author_id), r.primary_kdc.trim());
+      }
+    }
+  }
+
+  return cacheRows.map((row) => {
+    const canonicalId = Number(row.canonical_author_id);
+    const auth = authByPreferredId.get(canonicalId);
+    const mapStatus = statusByAuthorId.get(canonicalId);
+    const identityStatus: AuthorIdentityStatus = auth
+      ? 'verified'
+      : mapStatus === 'uncertain'
+        ? 'uncertain'
+        : 'original';
+
+    const relatedIds = variantIdsByCanonical.get(canonicalId) ?? [canonicalId];
+    const kdcCandidates = relatedIds
+      .map((id) => kdcByAuthorId.get(id))
+      .filter((k): k is string => Boolean(k))
+      .sort();
+
+    return {
+      authorId: canonicalId,
+      name: row.canonical_author_name,
+      bookCount: Number(row.book_count ?? 0),
+      totalLoans: Number(row.total_loans ?? 0),
+      representativeColor: buildAuthorColor(canonicalId),
+      primaryKdc: mapDbKdcToUiCode(kdcCandidates[0] ?? null),
+      authorityId: auth ? Number(auth.authority_id) : null,
+      identityStatus,
+      originalName: auth?.original_name ?? null,
+      entityType: auth?.entity_type ?? null,
+      birthYear:
+        auth?.birth_year !== null && auth?.birth_year !== undefined
+          ? Number(auth.birth_year)
+          : null,
+      deathYear:
+        auth?.death_year !== null && auth?.death_year !== undefined
+          ? Number(auth.death_year)
+          : null,
+      wikidataId: auth?.wikidata_qid ?? null,
+      lcAuthorityId: auth?.lc_authority_id ?? null,
+      nlAuthorityId: auth?.nl_authority_id ?? null,
+      sourceUrl: auth?.source_url ?? null,
+    };
+  });
 }
 
 export async function searchAuthors(params: {
@@ -680,125 +896,241 @@ export async function searchAuthors(params: {
   const limit = clampPositiveInt(params.limit, 24, 1, 48);
   const offset = (page - 1) * limit;
 
-  const cacheKey = `authors:${sortKey}:p${page}:l${limit}`;
-  if (!q && page <= 2) {
+  const cacheKey = `authors:v2:${sortKey}:p${page}:l${limit}`;
+  if (!q && page <= 3) {
     const cached = getCached<ApiPaginatedAuthorsResponse>(cacheKey);
     if (cached) return cached;
   }
 
   const pool = getDbPool();
-  const whereClause = q ? 'WHERE a.author_name LIKE ?' : '';
-  const whereParams = q ? [`%${escapeLikePattern(q)}%`] : [];
+  const orderSql = AUTHOR_CACHE_SORT_SQL[sortKey];
+  let total = 0;
+  let rows: AuthorCacheRow[] = [];
 
-  const [countRows] = await pool.query<CountRow[]>(
-    `SELECT COUNT(*) AS total FROM authors a ${whereClause}`,
-    whereParams
-  );
-  const total = Number(countRows[0]?.total ?? 0);
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-
-  let rows: AuthorJoinedRow[] = [];
-
-  if (sortKey === 'name') {
-    // Fast path: sort/page directly on authors.author_name index, then join metrics for just those rows
-    const [pagedIds] = await pool.query<(RowDataPacket & { author_id: number })[]>(
-      `SELECT a.author_id
-       FROM authors a
-       ${whereClause}
-       ORDER BY a.author_name ASC, a.author_id ASC
-       LIMIT ? OFFSET ?`,
-      [...whereParams, limit, offset]
-    );
-
-    if (pagedIds.length > 0) {
-      const ids = pagedIds.map((r) => Number(r.author_id));
-      const placeholders = ids.map(() => '?').join(', ');
-      const [aggRows] = await pool.query<AuthorJoinedRow[]>(
-        `SELECT a.author_id,
-                a.author_name,
-                COUNT(DISTINCT ba.isbn13) AS book_count,
-                COALESCE(SUM(bp.total_loans), 0) AS total_loans,
-                MIN(b.kdc_code) AS primary_kdc
-         FROM authors a
-         LEFT JOIN book_authors ba ON ba.author_id = a.author_id
-         LEFT JOIN books b ON b.isbn13 = ba.isbn13
-         LEFT JOIN book_popularity bp ON bp.isbn13 = b.isbn13
-         WHERE a.author_id IN (${placeholders})
-         GROUP BY a.author_id, a.author_name
-         ORDER BY a.author_name ASC, a.author_id ASC`,
-        ids
+  if (!q) {
+    // Fast path for popular authors & unfiltered browsing via author_statistics_cache
+    const totalCacheKey = 'authors:cache_total_v1';
+    const cachedTotal = getCached<number>(totalCacheKey);
+    if (cachedTotal !== null) {
+      total = cachedTotal;
+    } else {
+      const [countRows] = await pool.query<CountRow[]>(
+        `SELECT COUNT(*) AS total FROM author_statistics_cache`
       );
-      rows = aggRows;
+      total = Number(countRows[0]?.total ?? 0);
+      setCached(totalCacheKey, total, 5 * 60 * 1000);
     }
-  } else {
-    const orderSql = AUTHOR_SORT_SQL[sortKey];
-    const [aggRows] = await pool.query<AuthorJoinedRow[]>(
-      `SELECT a.author_id,
-              a.author_name,
-              COUNT(DISTINCT ba.isbn13) AS book_count,
-              COALESCE(SUM(bp.total_loans), 0) AS total_loans,
-              MIN(b.kdc_code) AS primary_kdc
-       FROM authors a
-       LEFT JOIN book_authors ba ON ba.author_id = a.author_id
-       LEFT JOIN books b ON b.isbn13 = ba.isbn13
-       LEFT JOIN book_popularity bp ON bp.isbn13 = b.isbn13
-       ${whereClause}
-       GROUP BY a.author_id, a.author_name
+
+    const [cacheRows] = await pool.query<AuthorCacheRow[]>(
+      `SELECT c.canonical_author_id,
+              c.canonical_author_name,
+              c.book_count,
+              c.total_loans
+       FROM author_statistics_cache c
        ORDER BY ${orderSql}
        LIMIT ? OFFSET ?`,
-      [...whereParams, limit, offset]
+      [limit, offset]
     );
-    rows = aggRows;
+    rows = cacheRows;
+  } else {
+    // Search across original_name, canonical_name, and verified authority original_name,
+    // deduplicated by canonical_author_id via v_author_identity BEFORE counting, sorting, and paging.
+    const qLike = `%${escapeLikePattern(q)}%`;
+
+    const [countRows] = await pool.query<CountRow[]>(
+      `SELECT COUNT(*) AS total
+       FROM (
+         SELECT DISTINCT vi.canonical_author_id
+         FROM v_author_identity vi
+         LEFT JOIN author_authorities aa
+           ON aa.authority_id = vi.authority_id
+          AND vi.identity_status = 'verified'
+         WHERE vi.original_author_name LIKE ?
+            OR vi.canonical_author_name LIKE ?
+            OR aa.original_name LIKE ?
+       ) matched
+       INNER JOIN author_statistics_cache c
+         ON c.canonical_author_id = matched.canonical_author_id`,
+      [qLike, qLike, qLike]
+    );
+    total = Number(countRows[0]?.total ?? 0);
+
+    if (total > 0) {
+      const [cacheRows] = await pool.query<AuthorCacheRow[]>(
+        `SELECT c.canonical_author_id,
+                c.canonical_author_name,
+                c.book_count,
+                c.total_loans
+         FROM author_statistics_cache c
+         INNER JOIN (
+           SELECT DISTINCT vi.canonical_author_id
+           FROM v_author_identity vi
+           LEFT JOIN author_authorities aa
+             ON aa.authority_id = vi.authority_id
+            AND vi.identity_status = 'verified'
+           WHERE vi.original_author_name LIKE ?
+              OR vi.canonical_author_name LIKE ?
+              OR aa.original_name LIKE ?
+         ) matched ON matched.canonical_author_id = c.canonical_author_id
+         ORDER BY ${orderSql}
+         LIMIT ? OFFSET ?`,
+        [qLike, qLike, qLike, limit, offset]
+      );
+      rows = cacheRows;
+    }
   }
 
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const items = await hydratePagedCanonicalAuthors(rows);
+
   const result: ApiPaginatedAuthorsResponse = {
-    items: rows.map(mapAuthorRow),
+    items,
     total,
     page,
     limit,
     totalPages,
   };
 
-  if (!q && page <= 2) {
+  if (!q && page <= 3) {
     return setCached(cacheKey, result, 5 * 60 * 1000);
   }
   return result;
 }
 
 export async function fetchAuthorDetail(
-  authorId: number,
+  rawAuthorId: number,
   pageInput = 1,
   limitInput = 24
 ): Promise<ApiAuthorDetailResponse | null> {
-  if (!Number.isInteger(authorId) || authorId <= 0) return null;
+  if (!Number.isInteger(rawAuthorId) || rawAuthorId <= 0) return null;
 
   const page = clampPositiveInt(pageInput, 1, 1, 1000);
   const limit = clampPositiveInt(limitInput, 24, 1, 48);
   const offset = (page - 1) * limit;
 
   const pool = getDbPool();
-  const [authorRows] = await pool.query<AuthorJoinedRow[]>(
-    `SELECT a.author_id,
-            a.author_name,
-            COUNT(DISTINCT ba.isbn13) AS book_count,
-            COALESCE(SUM(bp.total_loans), 0) AS total_loans,
-            MIN(b.kdc_code) AS primary_kdc
-     FROM authors a
-     LEFT JOIN book_authors ba ON ba.author_id = a.author_id
-     LEFT JOIN books b ON b.isbn13 = ba.isbn13
-     LEFT JOIN book_popularity bp ON bp.isbn13 = b.isbn13
-     WHERE a.author_id = ?
-     GROUP BY a.author_id, a.author_name
+
+  // 1. Resolve canonical author identity via v_author_identity
+  const [identityRows] = await pool.query<AuthorIdentityRow[]>(
+    `SELECT original_author_id,
+            original_author_name,
+            canonical_author_id,
+            canonical_author_name,
+            authority_id,
+            identity_status
+     FROM v_author_identity
+     WHERE original_author_id = ?
      LIMIT 1`,
-    [authorId]
+    [rawAuthorId]
   );
 
-  if (authorRows.length === 0) return null;
+  if (identityRows.length === 0) return null;
 
-  const author = mapAuthorRow(authorRows[0]);
-  const totalBooks = author.bookCount;
-  const totalPages = Math.max(1, Math.ceil(totalBooks / limit));
+  const identity = identityRows[0];
+  const canonicalId = Number(identity.canonical_author_id);
+  const canonicalName = identity.canonical_author_name;
+  const isVerified =
+    identity.identity_status === 'verified' && identity.authority_id !== null;
+  const authorityId = isVerified ? Number(identity.authority_id) : null;
 
+  // Check if the accessed author has an uncertain mapping (strictly kept unmerged)
+  const [rawMapRows] = await pool.query<
+    (RowDataPacket & { verification_status: string })[]
+  >(
+    `SELECT verification_status FROM author_authority_map WHERE author_id = ? LIMIT 1`,
+    [rawAuthorId]
+  );
+  const rawMapStatus = rawMapRows[0]?.verification_status;
+  const identityStatus: AuthorIdentityStatus = isVerified
+    ? 'verified'
+    : rawMapStatus === 'uncertain'
+      ? 'uncertain'
+      : 'original';
+
+  // 2. Fetch canonical statistics from author_statistics_cache
+  const [cacheRows] = await pool.query<AuthorCacheRow[]>(
+    `SELECT canonical_author_id,
+            canonical_author_name,
+            book_count,
+            total_loans
+     FROM author_statistics_cache
+     WHERE canonical_author_id = ?
+     LIMIT 1`,
+    [canonicalId]
+  );
+
+  // 3. Fetch verified authority metadata and verified name variants (when verified)
+  let authMeta: AuthorAuthorityRow | null = null;
+  let verifiedVariants: ApiAuthorVariant[] = [];
+  const connectedAuthorIds: number[] = [canonicalId];
+
+  if (isVerified && authorityId !== null) {
+    const [authRows] = await pool.query<AuthorAuthorityRow[]>(
+      `SELECT authority_id,
+              preferred_author_id,
+              preferred_name,
+              original_name,
+              entity_type,
+              birth_year,
+              death_year,
+              wikidata_qid,
+              lc_authority_id,
+              nl_authority_id,
+              source_url
+       FROM author_authorities
+       WHERE authority_id = ?
+       LIMIT 1`,
+      [authorityId]
+    );
+    authMeta = authRows[0] ?? null;
+
+    const [variantRows] = await pool.query<AuthorVariantMapRow[]>(
+      `SELECT m.author_id,
+              m.authority_id,
+              a.author_name,
+              m.name_variant_type
+       FROM author_authority_map m
+       INNER JOIN authors a ON a.author_id = m.author_id
+       WHERE m.authority_id = ?
+         AND m.verification_status = 'verified'
+       ORDER BY CASE
+                  WHEN m.name_variant_type = 'preferred' THEN 0
+                  WHEN m.name_variant_type = 'name_variant' THEN 1
+                  ELSE 2
+                END ASC,
+                a.author_id ASC`,
+      [authorityId]
+    );
+
+    verifiedVariants = variantRows.map((v) => ({
+      authorId: Number(v.author_id),
+      name: v.author_name,
+      variantType: v.name_variant_type,
+    }));
+
+    for (const v of variantRows) {
+      const vid = Number(v.author_id);
+      if (!connectedAuthorIds.includes(vid)) {
+        connectedAuthorIds.push(vid);
+      }
+    }
+  }
+
+  const authorPlaceholders = connectedAuthorIds.map(() => '?').join(', ');
+
+  // 4. Fetch primary KDC across verified connected IDs (efficient PK index scan)
+  const [kdcRows] = await pool.query<(RowDataPacket & { primary_kdc: string | null })[]>(
+    `SELECT MIN(b.kdc_code) AS primary_kdc
+     FROM book_authors ba
+     INNER JOIN books b ON b.isbn13 = ba.isbn13
+     WHERE ba.author_id IN (${authorPlaceholders})
+       AND b.kdc_code IS NOT NULL`,
+    connectedAuthorIds
+  );
+  const primaryKdc = mapDbKdcToUiCode(kdcRows[0]?.primary_kdc?.trim() ?? null);
+
+  // 5. Fetch deduplicated books (equivalent to v_author_books WHERE canonical_author_id = ?,
+  //    executed via indexed book_authors.author_id IN (...) for sub-10ms latency)
   const [bookRows] = await pool.query<BookJoinedRow[]>(
     `SELECT b.isbn13,
             b.title,
@@ -809,17 +1141,71 @@ export async function fetchAuthorDetail(
             bp.kdc_detail,
             bp.copy_count,
             COALESCE(bp.total_loans, 0) AS total_loans
-     FROM book_authors ba
-     INNER JOIN books b ON b.isbn13 = ba.isbn13
+     FROM (
+       SELECT DISTINCT ba.isbn13
+       FROM book_authors ba
+       WHERE ba.author_id IN (${authorPlaceholders})
+     ) vb
+     INNER JOIN books b ON b.isbn13 = vb.isbn13
      LEFT JOIN book_popularity bp ON bp.isbn13 = b.isbn13
      LEFT JOIN kdc_main km ON km.kdc_code = b.kdc_code
-     WHERE ba.author_id = ?
-     ORDER BY COALESCE(bp.total_loans, 0) DESC, (b.pub_year IS NULL) ASC, b.pub_year DESC, b.isbn13 ASC
+     ORDER BY COALESCE(bp.total_loans, 0) DESC,
+              (b.pub_year IS NULL) ASC,
+              b.pub_year DESC,
+              b.isbn13 ASC
      LIMIT ? OFFSET ?`,
-    [authorId, limit, offset]
+    [...connectedAuthorIds, limit, offset]
   );
 
+  let totalBooks = Number(cacheRows[0]?.book_count ?? 0);
+  let totalLoans = Number(cacheRows[0]?.total_loans ?? 0);
+
+  if (cacheRows.length === 0) {
+    const [fallbackStatRows] = await pool.query<
+      (RowDataPacket & { book_count: number; total_loans: number })[]
+    >(
+      `SELECT COUNT(*) AS book_count,
+              COALESCE(SUM(COALESCE(bp.total_loans, 0)), 0) AS total_loans
+       FROM (
+         SELECT DISTINCT ba.isbn13
+         FROM book_authors ba
+         WHERE ba.author_id IN (${authorPlaceholders})
+       ) vb
+       LEFT JOIN book_popularity bp ON bp.isbn13 = vb.isbn13`,
+      connectedAuthorIds
+    );
+    totalBooks = Number(fallbackStatRows[0]?.book_count ?? 0);
+    totalLoans = Number(fallbackStatRows[0]?.total_loans ?? 0);
+  }
+
+  const totalPages = Math.max(1, Math.ceil(totalBooks / limit));
   const books = await hydrateBooksWithAuthors(bookRows);
+
+  const author: ApiAuthor = {
+    authorId: canonicalId,
+    name: cacheRows[0]?.canonical_author_name ?? canonicalName,
+    bookCount: totalBooks,
+    totalLoans,
+    representativeColor: buildAuthorColor(canonicalId),
+    primaryKdc,
+    authorityId,
+    identityStatus,
+    originalName: authMeta?.original_name ?? null,
+    entityType: authMeta?.entity_type ?? null,
+    birthYear:
+      authMeta?.birth_year !== null && authMeta?.birth_year !== undefined
+        ? Number(authMeta.birth_year)
+        : null,
+    deathYear:
+      authMeta?.death_year !== null && authMeta?.death_year !== undefined
+        ? Number(authMeta.death_year)
+        : null,
+    wikidataId: authMeta?.wikidata_qid ?? null,
+    lcAuthorityId: authMeta?.lc_authority_id ?? null,
+    nlAuthorityId: authMeta?.nl_authority_id ?? null,
+    sourceUrl: authMeta?.source_url ?? null,
+    verifiedVariants: verifiedVariants.length > 0 ? verifiedVariants : undefined,
+  };
 
   return {
     author,
@@ -828,5 +1214,7 @@ export async function fetchAuthorDetail(
     page,
     limit,
     totalPages,
+    resolvedFromAuthorId: rawAuthorId,
+    redirectedToCanonical: canonicalId !== rawAuthorId,
   };
 }

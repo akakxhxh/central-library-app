@@ -474,31 +474,172 @@ interface DbAuthorBookRow extends RowDataPacket {
   title: string;
 }
 
-async function fetchDbAuthorWithBooks(authorId: number): Promise<{
+interface DbResolvedAuthorIdentityRow extends RowDataPacket {
+  original_author_id: number;
+  original_author_name: string;
+  canonical_author_id: number;
+  canonical_author_name: string;
+  authority_id: number | null;
+  identity_status: string;
+}
+
+interface DbVerifiedAuthorityMetaRow extends RowDataPacket {
+  wikidata_qid: string | null;
+  original_name: string | null;
+}
+
+interface DbVerifiedVariantIdRow extends RowDataPacket {
+  author_id: number;
+}
+
+interface ResolvedAuthorIdentityContext {
+  found: boolean;
+  canonicalId: number;
+  canonicalName: string;
+  identityStatus: 'verified' | 'uncertain' | 'original';
+  wikidataQid: string | null;
+  originalName: string | null;
+  allAuthorIds: number[];
+}
+
+async function resolveCanonicalAuthorContext(
+  rawAuthorId: number
+): Promise<ResolvedAuthorIdentityContext> {
+  try {
+    const pool = getDbPool();
+    const [identityRows] = await pool.query<DbResolvedAuthorIdentityRow[]>(
+      `SELECT original_author_id,
+              original_author_name,
+              canonical_author_id,
+              canonical_author_name,
+              authority_id,
+              identity_status
+       FROM v_author_identity
+       WHERE original_author_id = ?
+       LIMIT 1`,
+      [rawAuthorId]
+    );
+
+    if (identityRows.length === 0) {
+      return {
+        found: false,
+        canonicalId: rawAuthorId,
+        canonicalName: '',
+        identityStatus: 'original',
+        wikidataQid: null,
+        originalName: null,
+        allAuthorIds: [rawAuthorId],
+      };
+    }
+
+    const row = identityRows[0];
+    const canonicalId = Number(row.canonical_author_id);
+    const canonicalName = row.canonical_author_name?.trim() || '';
+    const isVerified =
+      row.identity_status === 'verified' && row.authority_id !== null;
+
+    let wikidataQid: string | null = null;
+    let originalName: string | null = null;
+    const allAuthorIds: number[] = [canonicalId];
+
+    if (isVerified && row.authority_id !== null) {
+      const authorityId = Number(row.authority_id);
+      const [authRows] = await pool.query<DbVerifiedAuthorityMetaRow[]>(
+        `SELECT wikidata_qid, original_name
+         FROM author_authorities
+         WHERE authority_id = ?
+         LIMIT 1`,
+        [authorityId]
+      );
+      if (authRows.length > 0) {
+        const rawQid = authRows[0].wikidata_qid?.trim() || null;
+        wikidataQid = rawQid && /^Q\d+$/.test(rawQid) ? rawQid : null;
+        originalName = authRows[0].original_name?.trim() || null;
+      }
+
+      const [variantRows] = await pool.query<DbVerifiedVariantIdRow[]>(
+        `SELECT author_id
+         FROM author_authority_map
+         WHERE authority_id = ?
+           AND verification_status = 'verified'`,
+        [authorityId]
+      );
+      for (const v of variantRows) {
+        const vid = Number(v.author_id);
+        if (!allAuthorIds.includes(vid)) {
+          allAuthorIds.push(vid);
+        }
+      }
+    }
+
+    return {
+      found: true,
+      canonicalId,
+      canonicalName,
+      identityStatus: isVerified
+        ? 'verified'
+        : row.identity_status === 'uncertain'
+          ? 'uncertain'
+          : 'original',
+      wikidataQid,
+      originalName,
+      allAuthorIds,
+    };
+  } catch {
+    return {
+      found: false,
+      canonicalId: rawAuthorId,
+      canonicalName: '',
+      identityStatus: 'original',
+      wikidataQid: null,
+      originalName: null,
+      allAuthorIds: [rawAuthorId],
+    };
+  }
+}
+
+async function fetchDbAuthorWithBooks(
+  authorIds: number[],
+  fallbackName?: string
+): Promise<{
   found: boolean;
   dbName: string;
   bookTitles: string[];
 }> {
+  const safeIds = Array.from(
+    new Set(authorIds.filter((id) => Number.isInteger(id) && id > 0))
+  );
+  if (safeIds.length === 0) {
+    return { found: false, dbName: '', bookTitles: [] };
+  }
+
   try {
     const pool = getDbPool();
-    const [authorRows] = await pool.query<DbAuthorCheckRow[]>(
-      `SELECT author_name FROM authors WHERE author_id = ? LIMIT 1`,
-      [authorId]
-    );
-    if (authorRows.length === 0) {
-      return { found: false, dbName: '', bookTitles: [] };
+    let dbName = fallbackName?.trim() || '';
+    if (!dbName) {
+      const [authorRows] = await pool.query<DbAuthorCheckRow[]>(
+        `SELECT author_name FROM authors WHERE author_id = ? LIMIT 1`,
+        [safeIds[0]]
+      );
+      if (authorRows.length === 0) {
+        return { found: false, dbName: '', bookTitles: [] };
+      }
+      dbName = authorRows[0].author_name?.trim() || '';
     }
-    const dbName = authorRows[0].author_name?.trim() || '';
 
+    const placeholders = safeIds.map(() => '?').join(', ');
     const [bookRows] = await pool.query<DbAuthorBookRow[]>(
       `SELECT b.title
-       FROM book_authors ba
-       INNER JOIN books b ON b.isbn13 = ba.isbn13
+       FROM (
+         SELECT DISTINCT ba.isbn13
+         FROM book_authors ba
+         WHERE ba.author_id IN (${placeholders})
+       ) vb
+       INNER JOIN books b ON b.isbn13 = vb.isbn13
        LEFT JOIN book_popularity bp ON bp.isbn13 = b.isbn13
-       WHERE ba.author_id = ?
        ORDER BY COALESCE(bp.total_loans, 0) DESC, b.isbn13 ASC
        LIMIT 30`,
-      [authorId]
+      safeIds
     );
 
     const bookTitles = bookRows
@@ -732,9 +873,10 @@ async function resolveCommonsImageFromFile(
 
 async function resolvePinnedAuthorProfileImage(
   target: VerifiedAuthorTarget,
+  context: ResolvedAuthorIdentityContext,
   deadlineMs: number
 ): Promise<AuthorProfileImageResult> {
-  const dbInfo = await fetchDbAuthorWithBooks(target.authorId);
+  const dbInfo = await fetchDbAuthorWithBooks(context.allAuthorIds, context.canonicalName);
   const titlesJoined = dbInfo.bookTitles.join(' || ');
   const matchedKeyword =
     target.expectedBookKeywords.find((kw) => titlesJoined.includes(kw)) ?? null;
@@ -827,24 +969,43 @@ async function resolvePinnedAuthorProfileImage(
   );
 }
 
-function isCandidateNameMatch(entity: WbEntity, cleanedDbName: string): boolean {
+function isCandidateNameMatch(
+  entity: WbEntity,
+  cleanedDbName: string,
+  verifiedOriginalName?: string | null
+): boolean {
   const normDb = normalizeNameToken(cleanedDbName);
-  if (normDb.length < 2) return false;
+  const normOriginal = verifiedOriginalName ? normalizeNameToken(verifiedOriginalName) : '';
+  if (normDb.length < 2 && normOriginal.length < 2) return false;
 
   const hasHangul = /[가-힣]/.test(cleanedDbName);
-  const candidateNames = [
+  const koNames = [
     entity.labels?.ko?.value,
     ...(entity.aliases?.ko ?? []).map((a) => a.value),
-    ...(hasHangul
-      ? []
-      : [
-          entity.labels?.en?.value,
-          entity.labels?.ja?.value,
-          ...(entity.aliases?.en ?? []).map((a) => a.value),
-        ]),
   ].filter((v): v is string => Boolean(v));
 
-  return candidateNames.some((cand) => normalizeNameToken(cand) === normDb);
+  const intlNames = [
+    entity.labels?.en?.value,
+    entity.labels?.ja?.value,
+    ...(entity.aliases?.en ?? []).map((a) => a.value),
+    ...(entity.aliases?.ja ?? []).map((a) => a.value),
+  ].filter((v): v is string => Boolean(v));
+
+  if (normDb.length >= 2) {
+    const primaryPool = hasHangul ? koNames : [...koNames, ...intlNames];
+    if (primaryPool.some((cand) => normalizeNameToken(cand) === normDb)) {
+      return true;
+    }
+  }
+
+  if (normOriginal.length >= 2) {
+    const allPool = [...koNames, ...intlNames];
+    if (allPool.some((cand) => normalizeNameToken(cand) === normOriginal)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function getCandidateAuthorRoleInfo(entity: WbEntity): {
@@ -895,10 +1056,11 @@ async function verifyWorksViaWikipedia(
 }
 
 async function resolveDynamicAuthorProfileImage(
-  authorId: number,
+  context: ResolvedAuthorIdentityContext,
   deadlineMs: number
 ): Promise<AuthorProfileImageResult> {
-  const dbInfo = await fetchDbAuthorWithBooks(authorId);
+  const authorId = context.canonicalId;
+  const dbInfo = await fetchDbAuthorWithBooks(context.allAuthorIds, context.canonicalName);
   if (!dbInfo.found || !dbInfo.dbName) {
     return buildEmptyResult(authorId, null, 'unverified');
   }
@@ -912,17 +1074,38 @@ async function resolveDynamicAuthorProfileImage(
     searchName
   )}&language=ko&uselang=ko&type=item&limit=8&format=json`;
   const searchRes = await fetchWikimediaJson<WbSearchResponse>(searchUrl, deadlineMs);
-  if (!searchRes.ok) {
+  if (!searchRes.ok && !context.wikidataQid) {
     return buildEmptyResult(authorId, dbInfo.dbName, searchRes.status);
   }
 
-  const candidateIds = Array.from(
-    new Set(
-      (searchRes.data.search ?? [])
+  const searchedIds = searchRes.ok
+    ? (searchRes.data.search ?? [])
         .map((item) => item.id?.trim())
         .filter((id): id is string => Boolean(id && /^Q\d+$/.test(id)))
-    )
+    : [];
+
+  // Prefer verified Wikidata QID from author_authorities first while preserving full verification checks
+  const candidateIds = Array.from(
+    new Set([
+      ...(context.wikidataQid ? [context.wikidataQid] : []),
+      ...searchedIds,
+    ])
   );
+
+  if (candidateIds.length === 0 && context.originalName) {
+    const enSearchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(
+      cleanAuthorNameForSearch(context.originalName)
+    )}&language=en&uselang=ko&type=item&limit=6&format=json`;
+    const enSearchRes = await fetchWikimediaJson<WbSearchResponse>(enSearchUrl, deadlineMs);
+    if (enSearchRes.ok) {
+      for (const item of enSearchRes.data.search ?? []) {
+        const id = item.id?.trim();
+        if (id && /^Q\d+$/.test(id) && !candidateIds.includes(id)) {
+          candidateIds.push(id);
+        }
+      }
+    }
+  }
 
   if (candidateIds.length === 0) {
     return buildEmptyResult(authorId, dbInfo.dbName, 'unverified');
@@ -952,7 +1135,7 @@ async function resolveDynamicAuthorProfileImage(
     const p31Ids = extractClaimIds(entity.claims?.P31);
     if (!p31Ids.includes('Q5')) continue;
 
-    if (!isCandidateNameMatch(entity, searchName)) continue;
+    if (!isCandidateNameMatch(entity, searchName, context.originalName)) continue;
 
     const { isAuthorOccupation, isPrimaryLiterary } = getCandidateAuthorRoleInfo(entity);
     if (!isAuthorOccupation) continue;
@@ -1125,51 +1308,65 @@ export async function resolveAuthorProfileImageById(
     };
   }
 
-  const cached = getCachedProfile(rawAuthorId);
+  const context = await resolveCanonicalAuthorContext(rawAuthorId);
+  if (!context.found) {
+    return {
+      ok: true,
+      data: buildEmptyResult(rawAuthorId, null, 'unverified'),
+    };
+  }
+
+  const canonicalId = context.canonicalId;
+
+  const cached = getCachedProfile(canonicalId);
   if (cached) {
     return { ok: true, data: cached };
   }
 
-  const existingTask = inFlightRequests.get(rawAuthorId);
+  const existingTask = inFlightRequests.get(canonicalId);
   if (existingTask) {
     const data = await existingTask;
     return { ok: true, data };
   }
 
   const deadlineMs = Date.now() + TOTAL_RESOLUTION_BUDGET_MS;
-  const pinnedTarget = VERIFIED_AUTHOR_TARGETS.get(rawAuthorId);
+  const pinnedTarget = VERIFIED_AUTHOR_TARGETS.get(canonicalId);
 
   const resolverPromise = pinnedTarget
-    ? resolvePinnedAuthorProfileImage(pinnedTarget, deadlineMs)
-    : resolveDynamicAuthorProfileImage(rawAuthorId, deadlineMs);
+    ? resolvePinnedAuthorProfileImage(pinnedTarget, context, deadlineMs)
+    : resolveDynamicAuthorProfileImage(context, deadlineMs);
 
   const timeoutGuard = new Promise<AuthorProfileImageResult>((resolve) => {
     setTimeout(() => {
       resolve(
-        buildEmptyResult(rawAuthorId, pinnedTarget?.dbName ?? null, 'timeout')
+        buildEmptyResult(
+          canonicalId,
+          pinnedTarget?.dbName ?? (context.canonicalName || null),
+          'timeout'
+        )
       );
     }, TOTAL_RESOLUTION_BUDGET_MS + 500);
   });
 
   const task = Promise.race([resolverPromise, timeoutGuard])
     .then((result) => {
-      setCachedProfile(rawAuthorId, result);
+      setCachedProfile(canonicalId, result);
       return result;
     })
     .catch(() => {
       const errResult = buildEmptyResult(
-        rawAuthorId,
-        pinnedTarget?.dbName ?? null,
+        canonicalId,
+        pinnedTarget?.dbName ?? (context.canonicalName || null),
         'upstream_error'
       );
-      setCachedProfile(rawAuthorId, errResult);
+      setCachedProfile(canonicalId, errResult);
       return errResult;
     })
     .finally(() => {
-      inFlightRequests.delete(rawAuthorId);
+      inFlightRequests.delete(canonicalId);
     });
 
-  inFlightRequests.set(rawAuthorId, task);
+  inFlightRequests.set(canonicalId, task);
   const data = await task;
   return { ok: true, data };
 }

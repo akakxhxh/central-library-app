@@ -11,10 +11,11 @@ interface AuthorCardProps {
 
 export const AuthorCard: React.FC<AuthorCardProps> = ({ author, onSelect }) => {
   const [resolvedImage, setResolvedImage] = useState<AuthorProfileImageInfo | null>(null);
+  const targetAuthorId = author.canonicalAuthorId ?? author.authorId;
 
   useEffect(() => {
     setResolvedImage(null);
-  }, [author.authorId]);
+  }, [targetAuthorId]);
 
   const subtitle =
     author.bookCount !== undefined
@@ -29,13 +30,13 @@ export const AuthorCard: React.FC<AuthorCardProps> = ({ author, onSelect }) => {
 
   return (
     <div
-      onClick={() => onSelect(author.authorId)}
+      onClick={() => onSelect(targetAuthorId)}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          onSelect(author.authorId);
+          onSelect(targetAuthorId);
         }
       }}
       className="group relative flex flex-col rounded-xl border border-[#DDE4EC] bg-white p-3.5 transition-all duration-200 hover:border-[#006EB5]/40 hover:bg-[#F5F7FA] hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-[#006EB5] dark:border-white/5 dark:bg-[#181818] dark:hover:border-white/15 dark:hover:bg-[#252525] dark:focus-visible:outline-[#C9F56A]"

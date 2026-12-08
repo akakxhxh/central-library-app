@@ -11,6 +11,7 @@ import {
   AuthorProfileImageInfo,
   fetchAuthorDetailApi,
   getFriendlyApiErrorMessage,
+  isSafeExternalHttpsUrl,
 } from '../services/libraryService';
 import {
   AppRoute,
@@ -67,10 +68,15 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   const [reloadNonce, setReloadNonce] = useState(0);
   const [resolvedProfileImage, setResolvedProfileImage] =
     useState<AuthorProfileImageInfo | null>(null);
+  const [redirectMeta, setRedirectMeta] = useState<{
+    fromAuthorId: number;
+    canonicalAuthorId: number;
+  } | null>(null);
 
   useEffect(() => {
     setPage(1);
     setResolvedProfileImage(null);
+    setRedirectMeta(null);
   }, [authorId]);
 
   useEffect(() => {
@@ -84,6 +90,14 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
         setAuthorBooks(res.books);
         setTotalBooks(res.totalBooks);
         setTotalPages(res.totalPages);
+        setRedirectMeta(
+          res.redirectedToCanonical && res.resolvedFromAuthorId
+            ? {
+                fromAuthorId: res.resolvedFromAuthorId,
+                canonicalAuthorId: res.author.authorId,
+              }
+            : null
+        );
         onAuthorLoaded?.(res.author);
       })
       .catch((err) => {
@@ -91,6 +105,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
         setError(getFriendlyApiErrorMessage(err));
         setAuthor(null);
         setAuthorBooks([]);
+        setRedirectMeta(null);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -133,6 +148,40 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   const isFavorite =
     currentUser?.favoriteAuthorIds.includes(activeAuthor.authorId) ?? false;
 
+  const hasBirthYear =
+    activeAuthor.birthYear !== null && activeAuthor.birthYear !== undefined;
+  const hasDeathYear =
+    activeAuthor.deathYear !== null && activeAuthor.deathYear !== undefined;
+  const lifeSpanLabel = hasBirthYear
+    ? hasDeathYear
+      ? `${activeAuthor.birthYear}–${activeAuthor.deathYear}`
+      : `${activeAuthor.birthYear}년 출생`
+    : hasDeathYear
+      ? `~${activeAuthor.deathYear}년`
+      : null;
+
+  const safeSourceUrl = isSafeExternalHttpsUrl(activeAuthor.sourceUrl)
+    ? activeAuthor.sourceUrl
+    : null;
+  const wikidataLink =
+    activeAuthor.wikidataId && /^Q\d+$/.test(activeAuthor.wikidataId)
+      ? `https://www.wikidata.org/wiki/${activeAuthor.wikidataId}`
+      : null;
+  const lcLink = activeAuthor.lcAuthorityId
+    ? `https://id.loc.gov/authorities/names/${encodeURIComponent(activeAuthor.lcAuthorityId)}`
+    : null;
+  const hasAuthorityMeta =
+    activeAuthor.identityStatus === 'verified' &&
+    Boolean(
+      activeAuthor.originalName ||
+        lifeSpanLabel ||
+        wikidataLink ||
+        activeAuthor.lcAuthorityId ||
+        activeAuthor.nlAuthorityId ||
+        safeSourceUrl ||
+        (activeAuthor.verifiedVariants && activeAuthor.verifiedVariants.length > 0)
+    );
+
   return (
     <div className="space-y-8 pb-12">
       {/* Author Hero Banner */}
@@ -169,10 +218,22 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
               <p className="text-xs font-semibold text-white/90">
                 중앙도서관 소장 자료 등록 작가
                 {activeAuthor.primaryKdc ? ` · 주요 분야 KDC ${activeAuthor.primaryKdc}` : ''}
+                {redirectMeta
+                  ? ` · 이명 ID ${redirectMeta.fromAuthorId} → 대표 전거 ID ${redirectMeta.canonicalAuthorId} 통합`
+                  : ''}
               </p>
               <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
                 {activeAuthor.name}
               </h1>
+              {(activeAuthor.originalName || lifeSpanLabel) && (
+                <p className="text-sm font-medium text-white/85">
+                  {activeAuthor.originalName || ''}
+                  {activeAuthor.originalName && lifeSpanLabel ? ' · ' : ''}
+                  {lifeSpanLabel ? (
+                    <span className="font-mono-num">{lifeSpanLabel}</span>
+                  ) : null}
+                </p>
+              )}
               <p className="text-sm text-white/90 font-mono-num">
                 등록 도서 {totalBooks.toLocaleString()}종 · 원본 장서 누적 대출{' '}
                 {(activeAuthor.totalLoans ?? 0).toLocaleString()}회
@@ -256,6 +317,89 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
           </p>
         )}
       </div>
+
+      {/* Verified Author Authority Metadata (rendered strictly from non-null DB authority records) */}
+      {hasAuthorityMeta && (
+        <section className="rounded-xl border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#181818]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DDE4EC] dark:border-white/10">
+            <div>
+              <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                작가 전거 정보
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                동일 인물 검증이 완료된 장서 표기를 대표 전거명으로 통합하여 집계했습니다.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {wikidataLink && activeAuthor.wikidataId && (
+                <a
+                  href={wikidataLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                >
+                  <span>Wikidata {activeAuthor.wikidataId}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              {activeAuthor.lcAuthorityId && lcLink && (
+                <a
+                  href={lcLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                >
+                  <span>LC {activeAuthor.lcAuthorityId}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+              {activeAuthor.nlAuthorityId && (
+                <span className="inline-flex items-center rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]">
+                  NL {activeAuthor.nlAuthorityId}
+                </span>
+              )}
+              {safeSourceUrl && (
+                <a
+                  href={safeSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                >
+                  <span>전거 출처</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+          </div>
+
+          {activeAuthor.verifiedVariants && activeAuthor.verifiedVariants.length > 0 && (
+            <div className="pt-3">
+              <p className="mb-2 text-xs font-semibold text-[#64748B] dark:text-[#A7A7A7]">
+                통합된 장서 내 표기 변형 ({activeAuthor.verifiedVariants.length}건)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {activeAuthor.verifiedVariants.map((variant) => (
+                  <span
+                    key={variant.authorId}
+                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
+                      variant.variantType === 'preferred'
+                        ? 'border-[#006EB5]/40 bg-[#EAF2F8] font-semibold text-[#183B60] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]'
+                        : 'border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] dark:border-white/10 dark:bg-[#202020] dark:text-[#D4D4D4]'
+                    }`}
+                  >
+                    <span>{variant.name}</span>
+                    {variant.variantType === 'preferred' && (
+                      <span className="text-[10px] text-[#006EB5] dark:text-[#C9F56A]">
+                        대표
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Numbered Popular Works List */}
       <section>

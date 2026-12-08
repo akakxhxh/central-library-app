@@ -1,6 +1,9 @@
 import {
   Author,
+  AuthorIdentityStatus,
+  AuthorVariantLink,
   Book,
+  BookAuthorLink,
   KdcCategory,
   KdcCode,
 } from '../types/library';
@@ -307,7 +310,7 @@ export interface ApiBookDto {
   kdcDetail: string | null;
   copyCount: number | null;
   loanCount: number;
-  authors: { authorId: number; name: string; role: string }[];
+  authors: BookAuthorLink[];
 }
 
 export interface ApiAuthorDto {
@@ -317,6 +320,17 @@ export interface ApiAuthorDto {
   totalLoans: number;
   representativeColor: string;
   primaryKdc: KdcCode | null;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus;
+  originalName?: string | null;
+  entityType?: string | null;
+  birthYear?: number | null;
+  deathYear?: number | null;
+  wikidataId?: string | null;
+  lcAuthorityId?: string | null;
+  nlAuthorityId?: string | null;
+  sourceUrl?: string | null;
+  verifiedVariants?: AuthorVariantLink[];
 }
 
 export interface ApiKdcCategoryDto {
@@ -381,7 +395,20 @@ export function mapApiBookToBook(dto: ApiBookDto): Book {
 export function mapApiAuthorToAuthor(dto: ApiAuthorDto): Author {
   return {
     authorId: dto.authorId,
+    canonicalAuthorId: dto.authorId,
     name: dto.name,
+    englishName: dto.originalName ?? undefined,
+    wikidataId: dto.wikidataId ?? undefined,
+    authorityId: dto.authorityId ?? null,
+    identityStatus: dto.identityStatus,
+    originalName: dto.originalName ?? null,
+    entityType: dto.entityType ?? null,
+    birthYear: dto.birthYear ?? null,
+    deathYear: dto.deathYear ?? null,
+    lcAuthorityId: dto.lcAuthorityId ?? null,
+    nlAuthorityId: dto.nlAuthorityId ?? null,
+    sourceUrl: dto.sourceUrl ?? null,
+    verifiedVariants: dto.verifiedVariants,
     hasVerifiedImage: false,
     bookCount: dto.bookCount,
     totalLoans: dto.totalLoans,
@@ -580,6 +607,8 @@ export async function fetchAuthorDetailApi(
   page: number;
   limit: number;
   totalPages: number;
+  resolvedFromAuthorId?: number;
+  redirectedToCanonical?: boolean;
 }> {
   const params = new URLSearchParams({
     page: String(page),
@@ -592,6 +621,8 @@ export async function fetchAuthorDetailApi(
     page: number;
     limit: number;
     totalPages: number;
+    resolvedFromAuthorId?: number;
+    redirectedToCanonical?: boolean;
   }>(`/api/authors/${encodeURIComponent(String(authorId))}?${params.toString()}`, signal);
 
   return {
@@ -601,6 +632,8 @@ export async function fetchAuthorDetailApi(
     page: data.page,
     limit: data.limit,
     totalPages: data.totalPages,
+    resolvedFromAuthorId: data.resolvedFromAuthorId,
+    redirectedToCanonical: data.redirectedToCanonical,
   };
 }
 
