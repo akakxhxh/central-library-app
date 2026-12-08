@@ -641,18 +641,11 @@ export interface AuthorProfileImageInfo {
   status: AuthorProfileImageStatus;
 }
 
-// 1차 테스트 대상 대표 작가 5인 (한강, 신경숙, 김영하, 무라카미 하루키, 요코야마 미쓰테루)
-const FIRST_PHASE_AUTHOR_IMAGE_IDS = new Set<number>([
-  157771,
-  87636,
-  37231,
-  63195,
-  105580,
-]);
-
 const CLIENT_AUTHOR_MAX_CONCURRENT = 2;
+const CLIENT_AUTHOR_CACHE_MAX_ENTRIES = 1500;
 const CLIENT_AUTHOR_TTL_FOUND_MS = 15 * 60 * 1000;
 const CLIENT_AUTHOR_TTL_ERROR_MS = 60 * 1000;
+const CLIENT_AUTHOR_FETCH_TIMEOUT_MS = 14 * 1000;
 
 interface ClientAuthorImageCacheEntry {
   info: AuthorProfileImageInfo;
@@ -664,34 +657,69 @@ const clientAuthorImageInFlight = new Map<number, Promise<AuthorProfileImageInfo
 const failedClientAuthorImageUrls = new Set<string>();
 
 let activeAuthorImageRequests = 0;
-const authorImageWaitQueue: Array<() => void> = [];
+const authorImageWaitQueue: Array<{ run: () => void; cancel: () => void }> = [];
 
-function acquireAuthorImageSlot(): Promise<void> {
+function createAbortError(): Error {
+  const err = new Error('Author image request aborted');
+  err.name = 'AbortError';
+  return err;
+}
+
+function acquireAuthorImageSlot(signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(createAbortError());
+  }
   if (activeAuthorImageRequests < CLIENT_AUTHOR_MAX_CONCURRENT) {
     activeAuthorImageRequests += 1;
     return Promise.resolve();
   }
-  return new Promise((resolve) => {
-    authorImageWaitQueue.push(() => {
-      activeAuthorImageRequests += 1;
-      resolve();
-    });
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      const idx = authorImageWaitQueue.indexOf(entry);
+      if (idx !== -1) authorImageWaitQueue.splice(idx, 1);
+      reject(createAbortError());
+    };
+    const entry = {
+      run: () => {
+        signal?.removeEventListener('abort', onAbort);
+        activeAuthorImageRequests += 1;
+        resolve();
+      },
+      cancel: onAbort,
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    authorImageWaitQueue.push(entry);
   });
 }
 
 function releaseAuthorImageSlot() {
   activeAuthorImageRequests = Math.max(0, activeAuthorImageRequests - 1);
   const next = authorImageWaitQueue.shift();
-  if (next) next();
+  if (next) next.run();
+}
+
+function setClientAuthorImageCache(
+  authorId: number,
+  info: AuthorProfileImageInfo,
+  ttlMs: number
+) {
+  if (clientAuthorImageCache.size >= CLIENT_AUTHOR_CACHE_MAX_ENTRIES) {
+    const oldest = clientAuthorImageCache.keys().next().value;
+    if (oldest !== undefined) clientAuthorImageCache.delete(oldest);
+  }
+  clientAuthorImageCache.set(authorId, {
+    info,
+    expiresAt: Date.now() + ttlMs,
+  });
 }
 
 export function isAuthorProfileImageEligible(authorId: number): boolean {
-  return FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId);
+  return Number.isInteger(authorId) && authorId > 0;
 }
 
-function buildNotEligibleAuthorImageInfo(
+function buildEmptyAuthorImageInfo(
   authorId: number,
-  status: AuthorProfileImageStatus = 'not_eligible'
+  status: AuthorProfileImageStatus = 'no_image'
 ): AuthorProfileImageInfo {
   return {
     authorId,
@@ -717,8 +745,8 @@ function buildNotEligibleAuthorImageInfo(
 export function getCachedAuthorProfileImageSync(
   authorId: number
 ): AuthorProfileImageInfo | null {
-  if (!FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId)) {
-    return buildNotEligibleAuthorImageInfo(authorId, 'not_eligible');
+  if (!isAuthorProfileImageEligible(authorId)) {
+    return buildEmptyAuthorImageInfo(authorId, 'not_eligible');
   }
   const entry = clientAuthorImageCache.get(authorId);
   if (!entry) return null;
@@ -727,7 +755,7 @@ export function getCachedAuthorProfileImageSync(
     return null;
   }
   if (entry.info.imageUrl && failedClientAuthorImageUrls.has(entry.info.imageUrl)) {
-    return buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
+    return buildEmptyAuthorImageInfo(authorId, 'upstream_error');
   }
   return entry.info;
 }
@@ -739,19 +767,17 @@ export function markAuthorProfileImageFailed(
   if (failedUrl) {
     failedClientAuthorImageUrls.add(failedUrl);
   }
-  const fallback = buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
-  clientAuthorImageCache.set(authorId, {
-    info: fallback,
-    expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
-  });
+  const fallback = buildEmptyAuthorImageInfo(authorId, 'upstream_error');
+  setClientAuthorImageCache(authorId, fallback, CLIENT_AUTHOR_TTL_ERROR_MS);
   return fallback;
 }
 
 export async function fetchAuthorProfileImage(
-  authorId: number
+  authorId: number,
+  signal?: AbortSignal
 ): Promise<AuthorProfileImageInfo> {
-  if (!FIRST_PHASE_AUTHOR_IMAGE_IDS.has(authorId)) {
-    return buildNotEligibleAuthorImageInfo(authorId, 'not_eligible');
+  if (!isAuthorProfileImageEligible(authorId)) {
+    return buildEmptyAuthorImageInfo(authorId, 'not_eligible');
   }
 
   const cached = getCachedAuthorProfileImageSync(authorId);
@@ -759,31 +785,41 @@ export async function fetchAuthorProfileImage(
     return cached;
   }
 
-  const inFlight = clientAuthorImageInFlight.get(authorId);
-  if (inFlight) {
-    return inFlight;
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
+
+  const existingInFlight = clientAuthorImageInFlight.get(authorId);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  // Wait for concurrency slot respecting caller cancellation before initiating shared fetch
+  await acquireAuthorImageSlot(signal);
+
+  const inFlightAfterWait = clientAuthorImageInFlight.get(authorId);
+  if (inFlightAfterWait) {
+    releaseAuthorImageSlot();
+    return inFlightAfterWait;
   }
 
   const task = (async (): Promise<AuthorProfileImageInfo> => {
-    await acquireAuthorImageSlot();
     try {
       const res = await fetch(
         `/api/authors/${encodeURIComponent(String(authorId))}/profile-image`,
         {
           method: 'GET',
           headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(CLIENT_AUTHOR_FETCH_TIMEOUT_MS),
         }
       );
 
       if (!res.ok) {
-        const errInfo = buildNotEligibleAuthorImageInfo(
+        const errInfo = buildEmptyAuthorImageInfo(
           authorId,
           res.status === 429 ? 'rate_limited' : 'upstream_error'
         );
-        clientAuthorImageCache.set(authorId, {
-          info: errInfo,
-          expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
-        });
+        setClientAuthorImageCache(authorId, errInfo, CLIENT_AUTHOR_TTL_ERROR_MS);
         return errInfo;
       }
 
@@ -819,22 +855,22 @@ export async function fetchAuthorProfileImage(
         status: payload.status ?? (hasVerifiedImage ? 'found' : 'no_image'),
       };
 
-      const ttl =
-        info.status === 'found' || info.status === 'no_image'
-          ? CLIENT_AUTHOR_TTL_FOUND_MS
-          : CLIENT_AUTHOR_TTL_ERROR_MS;
+      const isStableResult =
+        info.status === 'found' ||
+        info.status === 'no_image' ||
+        info.status === 'unverified' ||
+        info.status === 'license_rejected';
+      const ttl = isStableResult ? CLIENT_AUTHOR_TTL_FOUND_MS : CLIENT_AUTHOR_TTL_ERROR_MS;
 
-      clientAuthorImageCache.set(authorId, {
-        info,
-        expiresAt: Date.now() + ttl,
-      });
+      setClientAuthorImageCache(authorId, info, ttl);
       return info;
-    } catch {
-      const errInfo = buildNotEligibleAuthorImageInfo(authorId, 'upstream_error');
-      clientAuthorImageCache.set(authorId, {
-        info: errInfo,
-        expiresAt: Date.now() + CLIENT_AUTHOR_TTL_ERROR_MS,
-      });
+    } catch (err) {
+      const errName = err && typeof err === 'object' && 'name' in err ? String(err.name) : '';
+      const errInfo = buildEmptyAuthorImageInfo(
+        authorId,
+        errName === 'TimeoutError' ? 'timeout' : 'upstream_error'
+      );
+      setClientAuthorImageCache(authorId, errInfo, CLIENT_AUTHOR_TTL_ERROR_MS);
       return errInfo;
     } finally {
       releaseAuthorImageSlot();

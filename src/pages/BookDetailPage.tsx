@@ -19,6 +19,7 @@ import {
 } from '../services/libraryService';
 import { AppRoute, Author, Book, MemberProfile, ReadingLog } from '../types/library';
 import { BookCard } from '../components/cards/BookCard';
+import { RelatedAuthorCard } from '../components/cards/RelatedAuthorCard';
 import {
   CatalogErrorState,
   DetailPageSkeleton,
@@ -521,34 +522,14 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
             관련 작가
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {bookAuthors.map((author, idx) => {
-              const roleLabel = book.authorDetails?.[idx]?.role;
-              return (
-                <button
-                  key={`${author.authorId}-${idx}`}
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ name: 'author', authorId: author.authorId })
-                  }
-                  className="flex items-center gap-4 rounded-lg border border-[#DDE4EC] bg-white p-4 text-left transition-colors hover:border-[#006EB5]/40 hover:bg-[#EAF2F8] shadow-xs dark:border-transparent dark:bg-[#1B1B1B] dark:hover:bg-[#252525]"
-                >
-                  <div className="h-16 w-16 shrink-0">
-                    <AuthorAvatar author={author} textClass="text-2xl" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                      {author.name}
-                    </p>
-                    <p className="mt-1 text-xs text-[#64748B] dark:text-[#A7A7A7] line-clamp-2">
-                      {author.bio ||
-                        (roleLabel
-                          ? `${roleLabel} · 작가 상세 페이지에서 연결 도서 보기`
-                          : '작가 상세 페이지에서 연결 도서 보기')}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+            {bookAuthors.map((author, idx) => (
+              <RelatedAuthorCard
+                key={`${author.authorId}-${idx}`}
+                author={author}
+                roleLabel={book.authorDetails?.[idx]?.role}
+                onSelect={(id) => onNavigate({ name: 'author', authorId: id })}
+              />
+            ))}
           </div>
         </section>
       )}

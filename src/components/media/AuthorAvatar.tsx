@@ -83,7 +83,7 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
     return () => observer.disconnect();
   }, [eligible, inView, priority, author.authorId]);
 
-  // Fetch verified author profile image for Phase-1 eligible authors
+  // Fetch verified author profile image for visible authors
   useEffect(() => {
     if (!eligible || !inView) return;
 
@@ -93,14 +93,18 @@ export const AuthorAvatar: React.FC<AuthorAvatarProps> = ({
       return;
     }
 
-    let cancelled = false;
-    fetchAuthorProfileImage(author.authorId).then((info) => {
-      if (cancelled) return;
-      setImageInfo(info);
-    });
+    const controller = new AbortController();
+    fetchAuthorProfileImage(author.authorId, controller.signal)
+      .then((info) => {
+        if (controller.signal.aborted) return;
+        setImageInfo(info);
+      })
+      .catch(() => {
+        // Ignore AbortError when unmounting or navigating away
+      });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [eligible, inView, author.authorId]);
 
