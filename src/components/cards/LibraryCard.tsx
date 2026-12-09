@@ -1,12 +1,12 @@
 import React from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lock } from 'lucide-react';
 import { Book, LibraryCollection } from '../../types/library';
 import { LibraryCover } from '../media/LibraryCover';
 
 interface LibraryCardProps {
   library: LibraryCollection;
   books: Book[];
-  onSelect: (libraryId: number) => void;
+  onSelect: (libraryId: string) => void;
 }
 
 export const LibraryCard: React.FC<LibraryCardProps> = ({
@@ -14,6 +14,8 @@ export const LibraryCard: React.FC<LibraryCardProps> = ({
   books,
   onSelect,
 }) => {
+  const bookCount = library.bookCount ?? library.bookIds.length;
+
   return (
     <div
       onClick={() => onSelect(library.libraryId)}
@@ -37,13 +39,27 @@ export const LibraryCard: React.FC<LibraryCardProps> = ({
       <h3 className="text-[15px] font-bold text-[#212529] dark:text-[#F5F5F5] line-clamp-1">
         {library.title}
       </h3>
-      <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#A7A7A7] line-clamp-2 leading-snug">
-        {library.description}
+      <p className="mt-1 min-h-[2.25em] text-[13px] text-[#64748B] dark:text-[#A7A7A7] line-clamp-2 leading-snug">
+        {library.description || '설명이 등록되지 않은 서재입니다.'}
       </p>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#64748B] dark:text-[#A7A7A7]/80">
-        <span>{library.ownerNickname}</span>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[#64748B] dark:text-[#A7A7A7]/80">
+        <span className="truncate max-w-[100px]">{library.ownerNickname}</span>
+        {library.isDemoVirtualUser && (
+          <span className="text-[11px] text-[#64748B]/80 dark:text-[#A7A7A7]/70">
+            (시연)
+          </span>
+        )}
         <span aria-hidden="true">·</span>
-        <span className="font-mono-num">{library.bookIds.length}권</span>
+        <span className="font-mono-num">{bookCount}권</span>
+        {!library.isPublic && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-0.5 text-[11px] text-[#183B60] dark:text-[#C9F56A]">
+              <Lock className="h-3 w-3" />
+              비공개
+            </span>
+          </>
+        )}
         {library.saveCount > 0 && (
           <>
             <span aria-hidden="true">·</span>

@@ -40,6 +40,29 @@ import {
   setSessionCookie,
   verifyCsrfProtection,
 } from './server/authService.ts';
+import {
+  ReadingLogServiceError,
+  createMemberReadingLog,
+  deleteMemberReadingLog,
+  listMemberLoansReadOnly,
+  listMemberReadingLogs,
+  updateMemberReadingLog,
+} from './server/readingLogsService.ts';
+import {
+  LibraryCollectionServiceError,
+  addBookToMemberLibrary,
+  createMemberLibrary,
+  deleteMemberLibrary,
+  getLibraryDetail,
+  listMyLibraries,
+  listPublicLibraries,
+  listSavedLibraries,
+  removeBookFromMemberLibrary,
+  reorderMemberLibraryBooks,
+  savePublicLibrary,
+  unsaveLibrary,
+  updateMemberLibrary,
+} from './server/libraryCollectionsService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -84,6 +107,34 @@ function sendAuthError(res: Response, err: unknown) {
     return;
   }
   sendSafeApiError(res, err);
+}
+
+function sendReadingLogError(res: Response, err: unknown) {
+  if (err instanceof ReadingLogServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendAuthError(res, err);
+}
+
+function sendLibraryCollectionError(res: Response, err: unknown) {
+  if (err instanceof LibraryCollectionServiceError || err instanceof ReadingLogServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendAuthError(res, err);
 }
 
 function assertPlainJsonBody(req: express.Request): Record<string, unknown> {
@@ -366,6 +417,284 @@ async function startServer() {
         return;
       }
       sendAuthError(res, err);
+    }
+  });
+
+  // Member Manual Reading Logs (TiDB Cloud reading_logs CRUD) & Read-Only Loans
+  app.get('/api/me/reading-logs', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMemberReadingLogs(member.memberId, {
+        q: readStringParam(req.query.q),
+        source: readStringParam(req.query.source),
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendReadingLogError(res, err);
+    }
+  });
+
+  app.post('/api/me/reading-logs', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const item = await createMemberReadingLog(member.memberId, {
+        isbn13: body.isbn13,
+        readingDate: body.readingDate,
+        readingSource: body.readingSource,
+      });
+      res.status(201).json({ item });
+    } catch (err) {
+      sendReadingLogError(res, err);
+    }
+  });
+
+  app.patch('/api/me/reading-logs/:readingId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const item = await updateMemberReadingLog(member.memberId, req.params.readingId, {
+        readingDate: body.readingDate,
+        readingSource: body.readingSource,
+      });
+      res.status(200).json({ item });
+    } catch (err) {
+      sendReadingLogError(res, err);
+    }
+  });
+
+  app.delete('/api/me/reading-logs/:readingId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const result = await deleteMemberReadingLog(member.memberId, req.params.readingId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendReadingLogError(res, err);
+    }
+  });
+
+  app.get('/api/me/loans', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMemberLoansReadOnly(member.memberId, {
+        q: readStringParam(req.query.q),
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendReadingLogError(res, err);
+    }
+  });
+
+  // Personal & Public Library Collections (libraries, library_books, library_saves)
+  app.get('/api/me/libraries', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMyLibraries(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.post('/api/me/libraries', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const library = await createMemberLibrary(member.memberId, {
+        title: body.title,
+        description: body.description,
+        isPublic: body.isPublic,
+        initialIsbn13: body.initialIsbn13,
+      });
+      res.status(201).json({ library });
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.patch('/api/me/libraries/:libraryId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const library = await updateMemberLibrary(member.memberId, req.params.libraryId, {
+        title: body.title,
+        description: body.description,
+        isPublic: body.isPublic,
+      });
+      res.status(200).json({ library });
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.delete('/api/me/libraries/:libraryId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const result = await deleteMemberLibrary(member.memberId, req.params.libraryId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.post('/api/me/libraries/:libraryId/books', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const library = await addBookToMemberLibrary(
+        member.memberId,
+        req.params.libraryId,
+        body.isbn13
+      );
+      res.status(201).json({ library });
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.delete('/api/me/libraries/:libraryId/books/:isbn13', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const library = await removeBookFromMemberLibrary(
+        member.memberId,
+        req.params.libraryId,
+        req.params.isbn13
+      );
+      res.status(200).json({ library });
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.put('/api/me/libraries/:libraryId/books/order', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const library = await reorderMemberLibraryBooks(
+        member.memberId,
+        req.params.libraryId,
+        body.orderedIsbns
+      );
+      res.status(200).json({ library });
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.get('/api/me/saved-libraries', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listSavedLibraries(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.post('/api/me/saved-libraries/:libraryId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const result = await savePublicLibrary(member.memberId, req.params.libraryId);
+      res.status(201).json(result);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.delete('/api/me/saved-libraries/:libraryId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const result = await unsaveLibrary(member.memberId, req.params.libraryId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.get('/api/libraries/public', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await listPublicLibraries(
+        {
+          q: readStringParam(req.query.q),
+          sort: readStringParam(req.query.sort),
+          page: readNumberParam(req.query.page),
+          limit: readNumberParam(req.query.limit),
+        },
+        viewer?.memberId ?? null
+      );
+      res.status(200).json(data);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
+    }
+  });
+
+  app.get('/api/libraries/:libraryId', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      if (viewer) {
+        res.setHeader('Cache-Control', 'private, no-store');
+      }
+      const detail = await getLibraryDetail(req.params.libraryId, viewer?.memberId ?? null, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(detail);
+    } catch (err) {
+      sendLibraryCollectionError(res, err);
     }
   });
 

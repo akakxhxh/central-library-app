@@ -1,23 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MOCK_AUTHORS,
   MOCK_BOOKS,
   MOCK_COMMENTS,
   MOCK_COMMUNITIES,
   MOCK_HOPE_REQUESTS,
-  MOCK_LIBRARIES,
-  MOCK_LOANS,
   MOCK_POSTS,
-  MOCK_READING_LOGS,
   MOCK_RESERVATIONS,
 } from './data/mockData';
 import {
+  addBookToMyLibraryApi,
   completeMyOnboardingApi,
+  createMyLibraryApi,
+  createMyReadingLogApi,
   fetchCurrentAuthMemberApi,
+  fetchMyLibrariesApi,
+  fetchMyLoansReadOnlyApi,
+  fetchMyReadingLogsApi,
+  fetchSavedLibrariesApi,
   getFriendlyApiErrorMessage,
   loginAuthMemberApi,
   logoutAuthMemberApi,
+  mergePaginatedItemsByKey,
   registerAuthMemberApi,
+  removeBookFromMyLibraryApi,
   saveMyFavoriteAuthorsApi,
 } from './services/libraryService';
 import {
@@ -33,6 +39,7 @@ import {
   MemberProfile,
   PostComment,
   ReadingLog,
+  ReadingSource,
   RegisterAgeGroup,
 } from './types/library';
 import { AuthModal } from './components/auth/AuthModal';
@@ -65,10 +72,26 @@ import { ReadingLogsPage } from './pages/ReadingLogsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { LegalDocPage, SitemapPage } from './pages/SitemapAndLegalPage';
 
+const SIDEBAR_LIBRARY_PAGE_SIZE = 24;
+const SUMMARY_ACTIVITY_PAGE_SIZE = 20;
+
+function parseInitialRouteFromLocation(): AppRoute {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const libId = params.get('libraryId')?.trim();
+    if (libId && /^[1-9]\d{0,18}$/.test(libId)) {
+      return { name: 'library', libraryId: libId };
+    }
+  } catch {
+    // ignore URL parse error
+  }
+  return { name: 'home' };
+}
+
 export default function App() {
   const mainScrollRef = useRef<HTMLDivElement>(null);
 
-  const [route, setRoute] = useState<AppRoute>({ name: 'home' });
+  const [route, setRoute] = useState<AppRoute>(() => parseInitialRouteFromLocation());
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -98,23 +121,38 @@ export default function App() {
 
   const [authors, setAuthors] = useState<Author[]>(MOCK_AUTHORS);
   const [books, setBooks] = useState<Book[]>(MOCK_BOOKS);
-  const [libraries, setLibraries] = useState<LibraryCollection[]>(MOCK_LIBRARIES);
+  const [myLibraries, setMyLibraries] = useState<LibraryCollection[]>([]);
+  const [myLibrariesTotal, setMyLibrariesTotal] = useState(0);
+  const [myLibrariesPage, setMyLibrariesPage] = useState(1);
+  const [myLibrariesTotalPages, setMyLibrariesTotalPages] = useState(1);
+  const [loadingMoreMyLibraries, setLoadingMoreMyLibraries] = useState(false);
+
+  const [savedLibraries, setSavedLibraries] = useState<LibraryCollection[]>([]);
+  const [savedLibrariesTotal, setSavedLibrariesTotal] = useState(0);
+  const [savedLibrariesPage, setSavedLibrariesPage] = useState(1);
+  const [savedLibrariesTotalPages, setSavedLibrariesTotalPages] = useState(1);
+  const [loadingMoreSavedLibraries, setLoadingMoreSavedLibraries] = useState(false);
+
+  const [loadingMyLibraries, setLoadingMyLibraries] = useState(false);
   const [communities, setCommunities] = useState(MOCK_COMMUNITIES);
   const [posts, setPosts] = useState<CommunityPost[]>(MOCK_POSTS);
   const [comments, setComments] = useState<PostComment[]>(MOCK_COMMENTS);
-  const [loans, setLoans] = useState<LoanRecord[]>(MOCK_LOANS);
+  const [loans, setLoans] = useState<LoanRecord[]>([]);
+  const [loansTotal, setLoansTotal] = useState(0);
+  const [loansActiveCount, setLoansActiveCount] = useState(0);
   const [reservations, setReservations] =
     useState<BookReservation[]>(MOCK_RESERVATIONS);
   const [hopeRequests, setHopeRequests] =
     useState<HopeBookRequest[]>(MOCK_HOPE_REQUESTS);
-  const [readingLogs, setReadingLogs] =
-    useState<ReadingLog[]>(MOCK_READING_LOGS);
+  const [readingLogs, setReadingLogs] = useState<ReadingLog[]>([]);
+  const [readingLogsTotal, setReadingLogsTotal] = useState(0);
 
   const [authModalMode, setAuthModalMode] = useState<'login' | 'signup' | null>(
     null
   );
   const [createLibraryOpen, setCreateLibraryOpen] = useState(false);
   const [bookToAddLibrary, setBookToAddLibrary] = useState<Book | null>(null);
+  const [pendingBookForCreate, setPendingBookForCreate] = useState<Book | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const mergeAuthorsIntoCatalog = (incoming: Author[] | undefined) => {
@@ -129,6 +167,169 @@ export default function App() {
       return next;
     });
   };
+
+  const mergeBooksIntoCatalog = useCallback((incoming: (Book | undefined)[]) => {
+    const valid = incoming.filter((b): b is Book => Boolean(b && b.isbn));
+    if (valid.length === 0) return;
+    setBooks((prev) => {
+      const byIsbn = new Set(prev.map((b) => b.isbn));
+      const additions = valid.filter((b) => !byIsbn.has(b.isbn));
+      if (additions.length === 0) return prev;
+      return [...prev, ...additions];
+    });
+  }, []);
+
+  const clearMemberPersonalData = useCallback(() => {
+    setMyLibraries([]);
+    setMyLibrariesTotal(0);
+    setMyLibrariesPage(1);
+    setMyLibrariesTotalPages(1);
+    setLoadingMoreMyLibraries(false);
+    setSavedLibraries([]);
+    setSavedLibrariesTotal(0);
+    setSavedLibrariesPage(1);
+    setSavedLibrariesTotalPages(1);
+    setLoadingMoreSavedLibraries(false);
+    setReadingLogs([]);
+    setReadingLogsTotal(0);
+    setLoans([]);
+    setLoansTotal(0);
+    setLoansActiveCount(0);
+    setLoadingMyLibraries(false);
+  }, []);
+
+  const refreshMemberPersonalData = useCallback(
+    async (memberId: number, signal?: AbortSignal) => {
+      setLoadingMyLibraries(true);
+      try {
+        const [myLibsRes, savedLibsRes, logsRes, loansRes] = await Promise.allSettled([
+          fetchMyLibrariesApi({ page: 1, limit: SIDEBAR_LIBRARY_PAGE_SIZE }, signal),
+          fetchSavedLibrariesApi({ page: 1, limit: SIDEBAR_LIBRARY_PAGE_SIZE }, signal),
+          fetchMyReadingLogsApi({ page: 1, limit: SUMMARY_ACTIVITY_PAGE_SIZE }, signal),
+          fetchMyLoansReadOnlyApi({ page: 1, limit: SUMMARY_ACTIVITY_PAGE_SIZE }, signal),
+        ]);
+        if (signal?.aborted) return;
+
+        if (myLibsRes.status === 'fulfilled') {
+          setMyLibraries(myLibsRes.value.items);
+          setMyLibrariesTotal(myLibsRes.value.total);
+          setMyLibrariesPage(myLibsRes.value.page);
+          setMyLibrariesTotalPages(myLibsRes.value.totalPages);
+        }
+        if (savedLibsRes.status === 'fulfilled') {
+          const savedItems = savedLibsRes.value.items;
+          setSavedLibraries(savedItems);
+          setSavedLibrariesTotal(savedLibsRes.value.total);
+          setSavedLibrariesPage(savedLibsRes.value.page);
+          setSavedLibrariesTotalPages(savedLibsRes.value.totalPages);
+          setCurrentUser((prev) =>
+            prev && prev.memberId === memberId
+              ? { ...prev, savedLibraryIds: savedItems.map((l) => l.libraryId) }
+              : prev
+          );
+        }
+        if (logsRes.status === 'fulfilled') {
+          setReadingLogs(logsRes.value.items);
+          setReadingLogsTotal(logsRes.value.total);
+          mergeBooksIntoCatalog(logsRes.value.items.map((l) => l.book));
+        }
+        if (loansRes.status === 'fulfilled') {
+          setLoans(loansRes.value.items);
+          setLoansTotal(loansRes.value.total);
+          setLoansActiveCount(loansRes.value.activeCount);
+          mergeBooksIntoCatalog(loansRes.value.items.map((l) => l.book));
+        }
+      } finally {
+        if (!signal?.aborted) setLoadingMyLibraries(false);
+      }
+    },
+    [mergeBooksIntoCatalog]
+  );
+
+  const handleLoadMoreMyLibraries = useCallback(async () => {
+    if (!currentUser || loadingMoreMyLibraries || myLibrariesPage >= myLibrariesTotalPages) {
+      return;
+    }
+    const targetMemberId = currentUser.memberId;
+    const nextPage = myLibrariesPage + 1;
+    setLoadingMoreMyLibraries(true);
+    try {
+      const res = await fetchMyLibrariesApi({
+        page: nextPage,
+        limit: SIDEBAR_LIBRARY_PAGE_SIZE,
+      });
+      setMyLibraries((prev) =>
+        mergePaginatedItemsByKey(prev, res.items, (item) => item.libraryId)
+      );
+      setMyLibrariesTotal(res.total);
+      setMyLibrariesPage(res.page);
+      setMyLibrariesTotalPages(res.totalPages);
+    } catch (err) {
+      if (currentUser.memberId === targetMemberId) {
+        setToastMessage(getFriendlyApiErrorMessage(err));
+      }
+    } finally {
+      setLoadingMoreMyLibraries(false);
+    }
+  }, [currentUser, loadingMoreMyLibraries, myLibrariesPage, myLibrariesTotalPages]);
+
+  const handleLoadMoreSavedLibraries = useCallback(async () => {
+    if (
+      !currentUser ||
+      loadingMoreSavedLibraries ||
+      savedLibrariesPage >= savedLibrariesTotalPages
+    ) {
+      return;
+    }
+    const targetMemberId = currentUser.memberId;
+    const nextPage = savedLibrariesPage + 1;
+    setLoadingMoreSavedLibraries(true);
+    try {
+      const res = await fetchSavedLibrariesApi({
+        page: nextPage,
+        limit: SIDEBAR_LIBRARY_PAGE_SIZE,
+      });
+      setSavedLibraries((prev) =>
+        mergePaginatedItemsByKey(prev, res.items, (item) => item.libraryId)
+      );
+      setSavedLibrariesTotal(res.total);
+      setSavedLibrariesPage(res.page);
+      setSavedLibrariesTotalPages(res.totalPages);
+      setCurrentUser((prev) => {
+        if (!prev || prev.memberId !== targetMemberId) return prev;
+        const mergedIds = Array.from(
+          new Set([...prev.savedLibraryIds, ...res.items.map((l) => l.libraryId)])
+        );
+        return { ...prev, savedLibraryIds: mergedIds };
+      });
+    } catch (err) {
+      if (currentUser.memberId === targetMemberId) {
+        setToastMessage(getFriendlyApiErrorMessage(err));
+      }
+    } finally {
+      setLoadingMoreSavedLibraries(false);
+    }
+  }, [
+    currentUser,
+    loadingMoreSavedLibraries,
+    savedLibrariesPage,
+    savedLibrariesTotalPages,
+  ]);
+
+  const refreshMemberLogsOnly = useCallback(async () => {
+    if (!currentUser) return;
+    try {
+      const logsRes = await fetchMyReadingLogsApi({
+        page: 1,
+        limit: SUMMARY_ACTIVITY_PAGE_SIZE,
+      });
+      setReadingLogs(logsRes.items);
+      setReadingLogsTotal(logsRes.total);
+      mergeBooksIntoCatalog(logsRes.items.map((l) => l.book));
+    } catch {
+      // ignore transient refresh failure
+    }
+  }, [currentUser, mergeBooksIntoCatalog]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -153,6 +354,16 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    clearMemberPersonalData();
+    if (!currentUser) {
+      return;
+    }
+    const controller = new AbortController();
+    void refreshMemberPersonalData(currentUser.memberId, controller.signal);
+    return () => controller.abort();
+  }, [currentUser?.memberId, clearMemberPersonalData, refreshMemberPersonalData]);
+
   const notify = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -162,6 +373,19 @@ export default function App() {
 
   const navigate = (nextRoute: AppRoute) => {
     setRoute(nextRoute);
+    try {
+      if (nextRoute.name === 'library') {
+        window.history.replaceState(
+          null,
+          '',
+          `/?libraryId=${encodeURIComponent(nextRoute.libraryId)}`
+        );
+      } else if (window.location.search.includes('libraryId=')) {
+        window.history.replaceState(null, '', '/');
+      }
+    } catch {
+      // ignore history errors
+    }
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   };
 
@@ -238,6 +462,10 @@ export default function App() {
       // Clear client state even if session already expired
     }
     setCurrentUser(null);
+    clearMemberPersonalData();
+    setBookToAddLibrary(null);
+    setPendingBookForCreate(null);
+    setCreateLibraryOpen(false);
     setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
     notify('로그아웃되었습니다.');
   };
@@ -303,73 +531,41 @@ export default function App() {
     setBookToAddLibrary(book);
   };
 
-  const handleCreateLibrary = (
+  const handleCreateLibrary = async (
     title: string,
     description: string,
     isPublic: boolean
   ) => {
     if (!currentUser) return;
-    const newLib: LibraryCollection = {
-      libraryId: Math.max(0, ...libraries.map((l) => l.libraryId)) + 1,
-      ownerMemberId: currentUser.memberId,
-      ownerNickname: currentUser.nickname,
+    const created = await createMyLibraryApi({
       title,
       description,
       isPublic,
-      bookIds: bookToAddLibrary ? [bookToAddLibrary.bookId] : [],
-      saveCount: 0,
-      createdAt: '2026-12-06',
-      updatedAt: '2026-12-06',
-    };
-    setLibraries((prev) => [newLib, ...prev]);
+      initialIsbn13: pendingBookForCreate?.isbn,
+    });
+    setMyLibraries((prev) => [created, ...prev.filter((l) => l.libraryId !== created.libraryId)]);
+    setMyLibrariesTotal((prev) => prev + 1);
+    setPendingBookForCreate(null);
     setBookToAddLibrary(null);
-    navigate({ name: 'library', libraryId: newLib.libraryId });
-    notify(`‘${title}’ 라이브러리를 생성했습니다.`);
+    navigate({ name: 'library', libraryId: created.libraryId });
+    notify(`‘${created.title}’ 라이브러리를 생성했습니다.`);
   };
 
-  const handleToggleBookInLibrary = (libraryId: number, bookId: number) => {
-    setLibraries((prev) =>
-      prev.map((lib) => {
-        if (lib.libraryId !== libraryId) return lib;
-        const exists = lib.bookIds.includes(bookId);
-        return {
-          ...lib,
-          bookIds: exists
-            ? lib.bookIds.filter((id) => id !== bookId)
-            : [...lib.bookIds, bookId],
-          updatedAt: '2026-12-06',
-        };
-      })
-    );
-  };
-
-  const handleToggleSaveLibrary = (libraryId: number) => {
-    if (!currentUser) {
-      setAuthModalMode('login');
-      return;
-    }
-    const alreadySaved = currentUser.savedLibraryIds.includes(libraryId);
-    setCurrentUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            savedLibraryIds: alreadySaved
-              ? prev.savedLibraryIds.filter((id) => id !== libraryId)
-              : [...prev.savedLibraryIds, libraryId],
-          }
-        : prev
-    );
-    setLibraries((prev) =>
-      prev.map((l) =>
-        l.libraryId === libraryId
-          ? { ...l, saveCount: Math.max(0, l.saveCount + (alreadySaved ? -1 : 1)) }
-          : l
-      )
+  const handleToggleBookInLibrary = async (
+    libraryId: string,
+    book: Book,
+    currentlyExists: boolean
+  ) => {
+    const updated = currentlyExists
+      ? await removeBookFromMyLibraryApi(libraryId, book.isbn)
+      : await addBookToMyLibraryApi(libraryId, book.isbn);
+    setMyLibraries((prev) =>
+      prev.map((lib) => (lib.libraryId === libraryId ? updated : lib))
     );
     notify(
-      alreadySaved
-        ? '라이브러리 저장을 해제했습니다.'
-        : '내 라이브러리에 저장했습니다.'
+      currentlyExists
+        ? `‘${updated.title}’에서 도서를 제거했습니다.`
+        : `‘${updated.title}’에 도서를 추가했습니다.`
     );
   };
 
@@ -430,19 +626,7 @@ export default function App() {
     notify(exists ? '관심 도서에서 해제했습니다.' : '관심 도서에 담았습니다.');
   };
 
-  const handleExtendLoan = (loanId: number) => {
-    setLoans((prev) =>
-      prev.map((l) => {
-        if (l.loanId !== loanId || (l.extendedCount ?? 0) >= 1) return l;
-        return {
-          ...l,
-          dueDate: '2026-12-17',
-          extendedCount: (l.extendedCount ?? 0) + 1,
-        };
-      })
-    );
-    notify('반납 예정일이 7일 연장되었습니다. (시연)');
-  };
+  // Loans are strictly read-only in TiDB Cloud (`loans` table)
 
   const handleCancelReservation = (reservationId: number) => {
     setReservations((prev) =>
@@ -577,25 +761,15 @@ export default function App() {
     setComments((prev) => [...prev, newComment]);
   };
 
-  const handleCreateReadingLog = (payload: {
-    bookId: number;
-    readDate: string;
-    status: ReadingLog['status'];
-    rating: number;
-    note: string;
+  const handleCreateReadingLogFromDetail = async (payload: {
+    isbn13: string;
+    readingDate: string;
+    readingSource: ReadingSource;
   }) => {
-    if (!currentUser) return;
-    const newLog: ReadingLog = {
-      logId: Math.max(0, ...readingLogs.map((r) => r.logId)) + 1,
-      memberId: currentUser.memberId,
-      bookId: payload.bookId,
-      readDate: payload.readDate,
-      status: payload.status,
-      rating: payload.rating,
-      note: payload.note,
-      createdAt: '2026-12-06',
-    };
-    setReadingLogs((prev) => [newLog, ...prev]);
+    const created = await createMyReadingLogApi(payload);
+    setReadingLogs((prev) => [created, ...prev]);
+    setReadingLogsTotal((prev) => prev + 1);
+    mergeBooksIntoCatalog([created.book]);
     notify('독서 기록이 등록되었습니다.');
   };
 
@@ -607,7 +781,7 @@ export default function App() {
             currentUser={currentUser}
             books={books}
             authors={authors}
-            libraries={libraries}
+            libraries={myLibraries}
             communities={communities}
             posts={posts}
             comments={comments}
@@ -627,7 +801,7 @@ export default function App() {
             currentUser={currentUser}
             books={books}
             authors={authors}
-            libraries={libraries}
+            libraries={myLibraries}
             communities={communities}
             posts={posts}
             onNavigate={navigate}
@@ -642,7 +816,7 @@ export default function App() {
             currentUser={currentUser}
             books={books}
             authors={authors}
-            libraries={libraries}
+            libraries={myLibraries}
             communities={communities}
             posts={posts}
             onNavigate={navigate}
@@ -707,7 +881,7 @@ export default function App() {
             onNavigate={navigate}
             onQuickAddLibrary={handleQuickAddLibrary}
             onToggleWishlist={handleToggleWishlist}
-            onCreateReadingLog={handleCreateReadingLog}
+            onCreateReadingLog={handleCreateReadingLogFromDetail}
             onRequireLogin={() => setAuthModalMode('login')}
             onBookLoaded={handleRegisterLoadedBook}
           />
@@ -736,7 +910,17 @@ export default function App() {
       case 'libraries':
         return (
           <LibrariesOverviewPage
-            libraries={libraries}
+            myLibraries={myLibraries}
+            myLibrariesTotal={myLibrariesTotal}
+            hasMoreMyLibraries={myLibraries.length < myLibrariesTotal}
+            loadingMoreMyLibraries={loadingMoreMyLibraries}
+            onLoadMoreMyLibraries={() => void handleLoadMoreMyLibraries()}
+            savedLibraries={savedLibraries}
+            savedLibrariesTotal={savedLibrariesTotal}
+            hasMoreSavedLibraries={savedLibraries.length < savedLibrariesTotal}
+            loadingMoreSavedLibraries={loadingMoreSavedLibraries}
+            onLoadMoreSavedLibraries={() => void handleLoadMoreSavedLibraries()}
+            loadingPersonal={loadingMyLibraries}
             books={books}
             currentUser={currentUser}
             onNavigate={navigate}
@@ -744,44 +928,93 @@ export default function App() {
               if (!currentUser) {
                 setAuthModalMode('login');
               } else {
+                setPendingBookForCreate(null);
                 setCreateLibraryOpen(true);
               }
             }}
           />
         );
-      case 'library': {
-        const library =
-          libraries.find((l) => l.libraryId === route.libraryId) ?? libraries[0];
+      case 'library':
         return (
           <LibraryDetailPage
-            library={library}
+            libraryId={route.libraryId}
             books={books}
             currentUser={currentUser}
             onNavigate={navigate}
-            onToggleSaveLibrary={handleToggleSaveLibrary}
-            onToggleVisibility={(id) =>
-              setLibraries((prev) =>
-                prev.map((l) =>
-                  l.libraryId === id ? { ...l, isPublic: !l.isPublic } : l
-                )
-              )
-            }
-            onUpdateLibraryMeta={(id, title, description) =>
-              setLibraries((prev) =>
-                prev.map((l) =>
-                  l.libraryId === id ? { ...l, title, description } : l
-                )
-              )
-            }
-            onAddBookToLibrary={(id, bookId) =>
-              handleToggleBookInLibrary(id, bookId)
-            }
-            onRemoveBookFromLibrary={(id, bookId) =>
-              handleToggleBookInLibrary(id, bookId)
-            }
+            onRequireLogin={() => setAuthModalMode('login')}
+            onLibraryUpdated={(updated) => {
+              setMyLibraries((prev) =>
+                prev.map((l) => (l.libraryId === updated.libraryId ? updated : l))
+              );
+              setSavedLibraries((prev) => {
+                if (!updated.isPublic) {
+                  const hadSaved = prev.some((l) => l.libraryId === updated.libraryId);
+                  if (hadSaved) {
+                    setSavedLibrariesTotal((t) => Math.max(0, t - 1));
+                  }
+                  return prev.filter((l) => l.libraryId !== updated.libraryId);
+                }
+                return prev.map((l) =>
+                  l.libraryId === updated.libraryId ? updated : l
+                );
+              });
+              if (!updated.isPublic) {
+                setCurrentUser((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        savedLibraryIds: prev.savedLibraryIds.filter(
+                          (id) => id !== updated.libraryId
+                        ),
+                      }
+                    : prev
+                );
+              }
+            }}
+            onLibraryDeleted={(deletedId) => {
+              setMyLibraries((prev) => {
+                const existed = prev.some((l) => l.libraryId === deletedId);
+                if (existed) {
+                  setMyLibrariesTotal((t) => Math.max(0, t - 1));
+                }
+                return prev.filter((l) => l.libraryId !== deletedId);
+              });
+              setSavedLibraries((prev) => {
+                const existed = prev.some((l) => l.libraryId === deletedId);
+                if (existed) {
+                  setSavedLibrariesTotal((t) => Math.max(0, t - 1));
+                }
+                return prev.filter((l) => l.libraryId !== deletedId);
+              });
+              setCurrentUser((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      savedLibraryIds: prev.savedLibraryIds.filter((id) => id !== deletedId),
+                    }
+                  : prev
+              );
+            }}
+            onLibrarySavedChanged={() => {
+              if (currentUser) {
+                void fetchSavedLibrariesApi({ page: 1, limit: SIDEBAR_LIBRARY_PAGE_SIZE })
+                  .then((res) => {
+                    setSavedLibraries(res.items);
+                    setSavedLibrariesTotal(res.total);
+                    setSavedLibrariesPage(res.page);
+                    setSavedLibrariesTotalPages(res.totalPages);
+                    setCurrentUser((prev) =>
+                      prev
+                        ? { ...prev, savedLibraryIds: res.items.map((l) => l.libraryId) }
+                        : prev
+                    );
+                  })
+                  .catch(() => {});
+              }
+            }}
+            onNotify={notify}
           />
         );
-      }
       case 'communities':
         return (
           <CommunitiesPage
@@ -810,17 +1043,28 @@ export default function App() {
             currentUser={currentUser}
             authors={authors}
             books={books}
-            libraries={libraries}
+            libraries={myLibraries}
+            myLibrariesTotal={myLibrariesTotal}
+            hasMoreMyLibraries={myLibraries.length < myLibrariesTotal}
+            loadingMoreMyLibraries={loadingMoreMyLibraries}
+            onLoadMoreMyLibraries={() => void handleLoadMoreMyLibraries()}
+            savedLibraries={savedLibraries}
+            savedLibrariesTotal={savedLibrariesTotal}
+            hasMoreSavedLibraries={savedLibraries.length < savedLibrariesTotal}
+            loadingMoreSavedLibraries={loadingMoreSavedLibraries}
+            onLoadMoreSavedLibraries={() => void handleLoadMoreSavedLibraries()}
             communities={communities}
             posts={posts}
             comments={comments}
             loans={loans}
+            loansTotal={loansTotal}
+            loansActiveCount={loansActiveCount}
             reservations={reservations}
             hopeRequests={hopeRequests}
             readingLogs={readingLogs}
+            readingLogsTotal={readingLogsTotal}
             onNavigate={navigate}
             onQuickAddLibrary={handleQuickAddLibrary}
-            onExtendLoan={handleExtendLoan}
             onCancelReservation={handleCancelReservation}
             onToggleWishlist={handleToggleWishlist}
             onToggleApplyProgram={handleToggleApplyProgram}
@@ -832,7 +1076,10 @@ export default function App() {
               notify('회원 정보가 업데이트되었습니다.');
             }}
             onUpdateFavoriteAuthors={handleUpdateFavoriteAuthors}
-            onOpenCreateLibrary={() => setCreateLibraryOpen(true)}
+            onOpenCreateLibrary={() => {
+              setPendingBookForCreate(null);
+              setCreateLibraryOpen(true);
+            }}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
           />
         );
@@ -840,22 +1087,10 @@ export default function App() {
         return (
           <ReadingLogsPage
             currentUser={currentUser}
-            books={books}
-            loans={loans}
-            readingLogs={readingLogs}
             onNavigate={navigate}
-            onCreateReadingLog={handleCreateReadingLog}
-            onUpdateReadingLog={(updated) => {
-              setReadingLogs((prev) =>
-                prev.map((l) => (l.logId === updated.logId ? updated : l))
-              );
-              notify('독서 기록을 수정했습니다.');
-            }}
-            onDeleteReadingLog={(logId) => {
-              setReadingLogs((prev) => prev.filter((l) => l.logId !== logId));
-              notify('독서 기록을 삭제했습니다.');
-            }}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
+            onLogsChanged={() => void refreshMemberLogsOnly()}
+            onNotify={notify}
           />
         );
       case 'wrapped':
@@ -865,7 +1100,9 @@ export default function App() {
             books={books}
             authors={authors}
             loans={loans}
+            loansTotal={loansTotal}
             readingLogs={readingLogs}
+            readingLogsTotal={readingLogsTotal}
             onNavigate={navigate}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
           />
@@ -883,10 +1120,6 @@ export default function App() {
         return <AdminDashboardPage onNavigate={navigate} />;
     }
   };
-
-  const myLibraries = currentUser
-    ? libraries.filter((l) => l.ownerMemberId === currentUser.memberId)
-    : [];
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-[#F5F7FA] text-[#212529] dark:bg-[#080808] dark:text-[#F5F5F5]">
@@ -909,12 +1142,24 @@ export default function App() {
         <LeftSidebar
           currentRoute={route}
           currentUser={currentUser}
-          libraries={libraries}
+          libraries={myLibraries}
+          myLibrariesTotal={myLibrariesTotal}
+          hasMoreMyLibraries={myLibraries.length < myLibrariesTotal}
+          loadingMoreMyLibraries={loadingMoreMyLibraries}
+          onLoadMoreMyLibraries={() => void handleLoadMoreMyLibraries()}
+          savedLibraries={savedLibraries}
+          savedLibrariesTotal={savedLibrariesTotal}
+          hasMoreSavedLibraries={savedLibraries.length < savedLibrariesTotal}
+          loadingMoreSavedLibraries={loadingMoreSavedLibraries}
+          onLoadMoreSavedLibraries={() => void handleLoadMoreSavedLibraries()}
           books={books}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onNavigate={navigate}
-          onOpenCreateLibrary={() => setCreateLibraryOpen(true)}
+          onOpenCreateLibrary={() => {
+            setPendingBookForCreate(null);
+            setCreateLibraryOpen(true);
+          }}
           onOpenAuth={(mode) => setAuthModalMode(mode)}
         />
 
@@ -949,7 +1194,11 @@ export default function App() {
 
       {createLibraryOpen && (
         <CreateLibraryModal
-          onClose={() => setCreateLibraryOpen(false)}
+          initialBookTitle={pendingBookForCreate?.title}
+          onClose={() => {
+            setCreateLibraryOpen(false);
+            setPendingBookForCreate(null);
+          }}
           onCreate={handleCreateLibrary}
         />
       )}
@@ -958,9 +1207,18 @@ export default function App() {
         <AddToLibraryModal
           book={bookToAddLibrary}
           myLibraries={myLibraries}
+          totalLibraries={myLibrariesTotal}
+          hasMoreLibraries={myLibraries.length < myLibrariesTotal}
+          loadingMoreLibraries={loadingMoreMyLibraries}
+          onLoadMoreLibraries={() => void handleLoadMoreMyLibraries()}
+          loadingLibraries={loadingMyLibraries}
           onClose={() => setBookToAddLibrary(null)}
           onToggleBookInLibrary={handleToggleBookInLibrary}
-          onOpenCreateNew={() => setCreateLibraryOpen(true)}
+          onOpenCreateNew={() => {
+            setPendingBookForCreate(bookToAddLibrary);
+            setBookToAddLibrary(null);
+            setCreateLibraryOpen(true);
+          }}
         />
       )}
 

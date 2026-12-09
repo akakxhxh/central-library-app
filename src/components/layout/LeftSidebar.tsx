@@ -6,6 +6,7 @@ import {
   Home,
   Layers,
   Library,
+  Loader2,
   Lock,
   MessageSquareText,
   Plus,
@@ -22,6 +23,15 @@ interface LeftSidebarProps {
   currentRoute: AppRoute;
   currentUser: MemberProfile | null;
   libraries: LibraryCollection[];
+  myLibrariesTotal?: number;
+  hasMoreMyLibraries?: boolean;
+  loadingMoreMyLibraries?: boolean;
+  onLoadMoreMyLibraries?: () => void;
+  savedLibraries?: LibraryCollection[];
+  savedLibrariesTotal?: number;
+  hasMoreSavedLibraries?: boolean;
+  loadingMoreSavedLibraries?: boolean;
+  onLoadMoreSavedLibraries?: () => void;
   books: Book[];
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -34,6 +44,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   currentRoute,
   currentUser,
   libraries,
+  myLibrariesTotal,
+  hasMoreMyLibraries = false,
+  loadingMoreMyLibraries = false,
+  onLoadMoreMyLibraries,
+  savedLibraries: savedLibrariesProp,
+  savedLibrariesTotal,
+  hasMoreSavedLibraries = false,
+  loadingMoreSavedLibraries = false,
+  onLoadMoreSavedLibraries,
   books,
   mobileOpen,
   onCloseMobile,
@@ -49,7 +68,8 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     : [];
 
   const savedLibraries = currentUser
-    ? libraries.filter(
+    ? savedLibrariesProp ??
+      libraries.filter(
         (l) =>
           l.ownerMemberId !== currentUser.memberId &&
           currentUser.savedLibraryIds.includes(l.libraryId)
@@ -313,7 +333,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               {(libraryTab === 'all' || libraryTab === 'mine') && (
                 <div>
                   <p className="px-2 pb-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#A7A7A7]">
-                    내가 만든 라이브러리
+                    내가 만든 라이브러리 ({(myLibrariesTotal ?? myLibraries.length).toLocaleString()})
                   </p>
                   {myLibraries.length === 0 ? (
                     <p className="px-2 py-2 text-xs text-[#64748B] dark:text-[#A7A7A7]">
@@ -353,12 +373,27 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 {!lib.isPublic && <Lock className="h-3 w-3 shrink-0" />}
                                 <span>{lib.isPublic ? '공개 서재' : '비공개'}</span>
                                 <span aria-hidden="true">·</span>
-                                <span className="font-mono-num">{lib.bookIds.length}권</span>
+                                <span className="font-mono-num">
+                                  {lib.bookCount ?? lib.bookIds.length}권
+                                </span>
                               </div>
                             </div>
                           </button>
                         );
                       })}
+                      {hasMoreMyLibraries && onLoadMoreMyLibraries && (
+                        <button
+                          type="button"
+                          disabled={loadingMoreMyLibraries}
+                          onClick={onLoadMoreMyLibraries}
+                          className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#D5E7F5] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#C9F56A] dark:hover:bg-[#2B2B2B]"
+                        >
+                          {loadingMoreMyLibraries && <Loader2 className="h-3 w-3 animate-spin" />}
+                          <span>
+                            더 보기 ({myLibraries.length}/{(myLibrariesTotal ?? myLibraries.length).toLocaleString()})
+                          </span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -367,7 +402,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               {(libraryTab === 'all' || libraryTab === 'saved') && (
                 <div>
                   <p className="px-2 pb-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#A7A7A7]">
-                    저장한 라이브러리
+                    저장한 라이브러리 ({(savedLibrariesTotal ?? savedLibraries.length).toLocaleString()})
                   </p>
                   {savedLibraries.length === 0 ? (
                     <p className="px-2 py-2 text-xs text-[#64748B] dark:text-[#A7A7A7]">
@@ -404,12 +439,25 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                                 {lib.title}
                               </p>
                               <p className="truncate text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                                {lib.ownerNickname} · {lib.bookIds.length}권
+                                {lib.ownerNickname} · {lib.bookCount ?? lib.bookIds.length}권
                               </p>
                             </div>
                           </button>
                         );
                       })}
+                      {hasMoreSavedLibraries && onLoadMoreSavedLibraries && (
+                        <button
+                          type="button"
+                          disabled={loadingMoreSavedLibraries}
+                          onClick={onLoadMoreSavedLibraries}
+                          className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#D5E7F5] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#C9F56A] dark:hover:bg-[#2B2B2B]"
+                        >
+                          {loadingMoreSavedLibraries && <Loader2 className="h-3 w-3 animate-spin" />}
+                          <span>
+                            더 보기 ({savedLibraries.length}/{(savedLibrariesTotal ?? savedLibraries.length).toLocaleString()})
+                          </span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

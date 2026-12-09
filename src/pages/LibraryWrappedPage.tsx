@@ -1,17 +1,8 @@
 import React, { useState } from 'react';
-import {
-  ArrowLeft,
-  BookOpen,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  LayoutGrid,
-  Play,
-  Share2,
-} from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Download, LayoutGrid, Play, Share2 } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { computeWrappedSummary } from '../data/mockData';
+import { hasIncompleteWrappedData } from '../services/libraryService';
 import {
   AppRoute,
   Author,
@@ -28,7 +19,9 @@ interface LibraryWrappedPageProps {
   books: Book[];
   authors: Author[];
   loans: LoanRecord[];
+  loansTotal?: number;
   readingLogs: ReadingLog[];
+  readingLogsTotal?: number;
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
 }
@@ -38,7 +31,9 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   books,
   authors,
   loans,
+  loansTotal,
   readingLogs,
+  readingLogsTotal,
   onNavigate,
   onOpenAuth,
 }) => {
@@ -46,13 +41,25 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   const [viewMode, setViewMode] = useState<'story' | 'grid'>('story');
   const [shareCopied, setShareCopied] = useState(false);
 
-  const summary = currentUser
-    ? computeWrappedSummary(currentUser, loans, readingLogs, books, authors)
-    : null;
+  const effectiveLoansTotal = loansTotal ?? loans.length;
+  const effectiveLogsTotal = readingLogsTotal ?? readingLogs.length;
+  const isIncompleteData = currentUser
+    ? hasIncompleteWrappedData({
+        loadedLoansCount: loans.length,
+        totalLoansCount: effectiveLoansTotal,
+        loadedReadingLogsCount: readingLogs.length,
+        totalReadingLogsCount: effectiveLogsTotal,
+      })
+    : false;
+
+  const summary =
+    currentUser && !isIncompleteData
+      ? computeWrappedSummary(currentUser, loans, readingLogs, books, authors)
+      : null;
 
   // Export clean Library Wrapped PNG summary card using native Canvas
   const handleDownloadCard = () => {
-    if (!currentUser || !summary || !summary.hasEnoughData) return;
+    if (!currentUser || isIncompleteData || !summary || !summary.hasEnoughData) return;
     const canvas = document.createElement('canvas');
     canvas.width = 900;
     canvas.height = 1200;
@@ -151,6 +158,65 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 2000);
   };
+
+  if (currentUser && isIncompleteData) {
+    return (
+      <div className="space-y-6 pb-12">
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'home' })}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>도서관 홈으로</span>
+        </button>
+
+        <div className="mx-auto max-w-2xl rounded-lg border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF2F8] text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
+            <AlertTriangle className="h-8 w-8" />
+          </div>
+
+          <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
+            2026 LIBRARY WRAPPED · 전체 통계 집계 대기 안내
+          </p>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+            전체 독서·대출 이력 집계가 아직 제공되지 않았습니다
+          </h1>
+
+          <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
+            현재 화면에는 페이지네이션된 일부 이력만 불러와진 상태이므로, 부정확한 부분 통계를 연간 독서 결산으로 표시하지 않습니다. 전체 이력 기반 연간 집계 API 연동 후 정확한 결산 리포트를 제공합니다.
+          </p>
+
+          <div className="mx-auto max-w-md rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs font-mono-num text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#E5E5E5] space-y-1.5">
+            <p>
+              도서관 대출 이력: 불러온 {loans.length.toLocaleString()}건 / 전체 {effectiveLoansTotal.toLocaleString()}건
+            </p>
+            <p>
+              직접 독서 기록: 불러온 {readingLogs.length.toLocaleString()}건 / 전체 {effectiveLogsTotal.toLocaleString()}건
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'reading-logs' })}
+              className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            >
+              독서 기록 · 대출 내역 보기
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'my-library', tab: 'overview' })}
+              className="rounded-full border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+            >
+              나의 도서관으로
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Guest or Insufficient Data State (Never fabricate fake stats!)
   if (!currentUser || !summary || !summary.hasEnoughData) {

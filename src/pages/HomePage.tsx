@@ -33,6 +33,7 @@ import {
   fetchAuthorsApi,
   fetchKdcCategoriesApi,
   fetchPopularBooksApi,
+  fetchPublicLibrariesApi,
   fetchRecentPublishedBooksApi,
   getFriendlyApiErrorMessage,
 } from '../services/libraryService';
@@ -125,18 +126,22 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [recentBooks, setRecentBooks] = useState<Book[]>([]);
   const [kdcRecommendedBooks, setKdcRecommendedBooks] = useState<Book[]>([]);
   const [popularAuthors, setPopularAuthors] = useState<Author[]>([]);
+  const [publicLibraries, setPublicLibraries] = useState<LibraryCollection[]>([]);
 
   const [loadingBooks, setLoadingBooks] = useState(true);
   const [loadingCuration, setLoadingCuration] = useState(true);
   const [loadingAuthors, setLoadingAuthors] = useState(true);
+  const [loadingPublicLibraries, setLoadingPublicLibraries] = useState(true);
 
   const [booksError, setBooksError] = useState<string | null>(null);
   const [curationError, setCurationError] = useState<string | null>(null);
   const [authorsError, setAuthorsError] = useState<string | null>(null);
+  const [publicLibrariesError, setPublicLibrariesError] = useState<string | null>(null);
 
   const [booksReloadKey, setBooksReloadKey] = useState(0);
   const [curationReloadKey, setCurationReloadKey] = useState(0);
   const [authorsReloadKey, setAuthorsReloadKey] = useState(0);
+  const [publicLibrariesReloadKey, setPublicLibrariesReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -213,7 +218,22 @@ export const HomePage: React.FC<HomePageProps> = ({
     return () => controller.abort();
   }, [authorsReloadKey]);
 
-  const publicLibraries = libraries.filter((l) => l.isPublic).slice(0, 6);
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingPublicLibraries(true);
+    setPublicLibrariesError(null);
+    fetchPublicLibrariesApi({ sort: 'popular', page: 1, limit: 6 }, controller.signal)
+      .then((res) => setPublicLibraries(res.items))
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setPublicLibrariesError(getFriendlyApiErrorMessage(err));
+        setPublicLibraries([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingPublicLibraries(false);
+      });
+    return () => controller.abort();
+  }, [publicLibrariesReloadKey]);
 
   const pinnedNotices = MOCK_NOTICES.filter((n) => n.isPinned).slice(0, 3);
   const latestNotices = MOCK_NOTICES.filter((n) => !n.isPinned).slice(0, 2);
@@ -713,19 +733,32 @@ export const HomePage: React.FC<HomePageProps> = ({
       <section>
         <SectionHeader
           title="다른 독자들의 공개 라이브러리"
-          subtitle="이용자가 직접 구성한 테마 서재를 둘러보고 내 서재에 저장하세요 (시연용)"
+          subtitle="이용자가 직접 구성한 공개 서재를 둘러보고 내 서재에 저장하세요"
           onShowAll={() => onNavigate({ name: 'libraries' })}
         />
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-          {publicLibraries.map((lib) => (
-            <LibraryCard
-              key={lib.libraryId}
-              library={lib}
-              books={books}
-              onSelect={(id) => onNavigate({ name: 'library', libraryId: id })}
-            />
-          ))}
-        </div>
+        {loadingPublicLibraries ? (
+          <BookGridSkeleton count={6} />
+        ) : publicLibrariesError ? (
+          <CatalogErrorState
+            message={publicLibrariesError}
+            onRetry={() => setPublicLibrariesReloadKey((k) => k + 1)}
+          />
+        ) : publicLibraries.length === 0 ? (
+          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+            공개된 라이브러리가 아직 없습니다.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+            {publicLibraries.map((lib) => (
+              <LibraryCard
+                key={lib.libraryId}
+                library={lib}
+                books={books}
+                onSelect={(id) => onNavigate({ name: 'library', libraryId: id })}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {currentUser && myLibraries.length > 0 && (
@@ -954,7 +987,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <div className="flex items-center gap-2 rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-2.5 text-[11px] text-[#183B60] dark:border-white/5 dark:bg-[#181818] dark:text-[#A7A7A7]">
         <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#C9F56A]" />
         <span>
-          도서·작가·KDC 통계는 실제 {BRAND_CONFIG.name} 데이터베이스와 연동되어 있으며, 운영시간·프로그램·공지·커뮤니티·개인서재는 시연용 콘텐츠입니다.
+          도서·작가·KDC·회원·독서기록·개인서재는 실제 {BRAND_CONFIG.name} 데이터베이스와 연동되어 있으며, 운영시간·프로그램·공지·커뮤니티는 시연용 콘텐츠입니다.
         </span>
       </div>
     </div>

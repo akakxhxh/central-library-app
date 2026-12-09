@@ -263,6 +263,7 @@ interface CacheEntry<T> {
 
 const sharedCache = new Map<string, CacheEntry<unknown>>();
 const memberCache = new Map<number, CacheEntry<ComputedMemberRecommendations>>();
+const memberCacheEpochs = new Map<number, number>();
 const MAX_MEMBER_CACHE_SIZE = 200;
 const SHARED_POOL_TTL_MS = 5 * 60 * 1000;
 const COHORT_MATRIX_TTL_MS = 3 * 60 * 1000;
@@ -283,8 +284,13 @@ function setSharedCached<T>(key: string, value: T, ttlMs: number): T {
   return value;
 }
 
+export function getMemberRecommendationCacheEpoch(memberId: number): number {
+  return memberCacheEpochs.get(memberId) ?? 0;
+}
+
 export function invalidateMemberRecommendationCache(memberId: number): void {
   if (Number.isInteger(memberId) && memberId > 0) {
+    memberCacheEpochs.set(memberId, getMemberRecommendationCacheEpoch(memberId) + 1);
     memberCache.delete(memberId);
   }
 }
@@ -301,8 +307,12 @@ function getMemberCached(memberId: number): ComputedMemberRecommendations | null
 
 function setMemberCached(
   memberId: number,
-  value: ComputedMemberRecommendations
-): void {
+  value: ComputedMemberRecommendations,
+  expectedEpoch: number
+): boolean {
+  if (getMemberRecommendationCacheEpoch(memberId) !== expectedEpoch) {
+    return false;
+  }
   if (memberCache.size >= MAX_MEMBER_CACHE_SIZE && !memberCache.has(memberId)) {
     const oldestKey = memberCache.keys().next().value;
     if (oldestKey !== undefined) {
@@ -313,6 +323,7 @@ function setMemberCached(
     value,
     expiresAt: Date.now() + MEMBER_RECO_TTL_MS,
   });
+  return true;
 }
 
 // ---------- DB Query Helpers ----------
@@ -753,6 +764,7 @@ async function computeMemberRecommendations(
   memberId: number,
   memberNickname: string
 ): Promise<ComputedMemberRecommendations> {
+  const startEpoch = getMemberRecommendationCacheEpoch(memberId);
   const cached = getMemberCached(memberId);
   if (cached) {
     return {
@@ -1212,7 +1224,7 @@ async function computeMemberRecommendations(
     similarEmptyNotice,
   };
 
-  setMemberCached(memberId, computed);
+  setMemberCached(memberId, computed, startEpoch);
   return computed;
 }
 

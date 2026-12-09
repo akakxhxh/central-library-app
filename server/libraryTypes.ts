@@ -212,3 +212,87 @@ export interface ApiMemberRecommendationsResponse {
   totalPages: number;
 }
 
+export type ReadingSource = 'onsite' | 'borrowed' | 'personal';
+
+export interface ApiReadingLogItem {
+  readingId: string;
+  memberId: number;
+  isbn13: string;
+  readingDate: string;
+  readingSource: ReadingSource;
+  createdAt: string;
+  book: ApiBook;
+}
+
+export interface ApiPaginatedReadingLogsResponse {
+  items: ApiReadingLogItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  kstToday: string;
+  monthlyCounts: { month: string; count: number }[];
+}
+
+export interface ApiLoanRecordItem {
+  loanId: number;
+  memberId: number;
+  isbn13: string;
+  loanDate: string;
+  returnDate: string | null;
+  status: '대출 중' | '반납 완료';
+  book: ApiBook;
+}
+
+export interface ApiPaginatedLoansResponse {
+  items: ApiLoanRecordItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  activeCount: number;
+  monthlyCounts: { month: string; count: number }[];
+}
+
+export interface ApiLibrarySummary {
+  libraryId: string;
+  ownerMemberId: number;
+  ownerNickname: string;
+  isOwner: boolean;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  bookCount: number;
+  saveCount: number;
+  isSavedByMe: boolean;
+  previewBooks: ApiBook[];
+  bookIsbns: string[];
+  createdAt: string;
+  updatedAt: string;
+  isDemoVirtualUser: boolean;
+}
+
+export interface ApiLibraryBookItem {
+  sortOrder: number;
+  addedAt: string;
+  book: ApiBook;
+}
+
+export interface ApiLibraryDetailResponse {
+  library: ApiLibrarySummary;
+  books: ApiLibraryBookItem[];
+  totalBooks: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ApiPaginatedLibrariesResponse {
+  items: ApiLibrarySummary[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+

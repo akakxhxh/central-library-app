@@ -108,16 +108,22 @@ export interface LibrarianCuration {
 }
 
 export interface LibraryCollection {
-  libraryId: number;
+  libraryId: string;
   ownerMemberId: number;
   ownerNickname: string;
+  isOwner?: boolean;
   title: string;
   description: string;
   isPublic: boolean;
   bookIds: number[];
+  bookIsbns?: string[];
+  bookCount?: number;
+  previewBooks?: Book[];
   saveCount: number;
+  isSavedByMe?: boolean;
   createdAt: string;
   updatedAt: string;
+  isDemoVirtualUser?: boolean;
   curatorTag?: string;
   accentColor?: string;
 }
@@ -170,9 +176,11 @@ export interface LoanRecord {
   loanId: number;
   memberId: number;
   bookId: number;
+  isbn13?: string;
+  book?: Book;
   loanDate: string;
-  dueDate: string;
-  returnDate?: string;
+  dueDate?: string;
+  returnDate?: string | null;
   status: '대출 중' | '반납 완료';
   extendedCount?: number;
 }
@@ -198,15 +206,64 @@ export interface HopeBookRequest {
   status: '접수(시연)' | '검토 중(시연)' | '소장 결정(시연)';
 }
 
+export type ReadingSource = 'onsite' | 'borrowed' | 'personal';
+
 export interface ReadingLog {
   logId: number;
+  readingId?: string;
   memberId: number;
   bookId: number;
+  isbn13?: string;
   readDate: string;
-  status: '완독' | '읽는 중' | '발췌 독서';
-  rating: number;
-  note: string;
+  readingSource?: ReadingSource;
+  book?: Book;
+  status?: '완독' | '읽는 중' | '발췌 독서';
+  rating?: number;
+  note?: string;
   createdAt: string;
+}
+
+export interface PaginatedReadingLogsResult {
+  items: ReadingLog[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  kstToday: string;
+  monthlyCounts: { month: string; count: number }[];
+}
+
+export interface PaginatedLoansResult {
+  items: LoanRecord[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  activeCount: number;
+  monthlyCounts: { month: string; count: number }[];
+}
+
+export interface LibraryBookEntry {
+  sortOrder: number;
+  addedAt: string;
+  book: Book;
+}
+
+export interface LibraryDetailResult {
+  library: LibraryCollection;
+  books: LibraryBookEntry[];
+  totalBooks: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedLibrariesResult {
+  items: LibraryCollection[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export const REGISTER_AGE_GROUPS = [
@@ -235,7 +292,7 @@ export interface MemberProfile {
   favoriteAuthors?: Author[];
   wishlistBookIds: number[];
   joinedCommunityIds: number[];
-  savedLibraryIds: number[];
+  savedLibraryIds: string[];
   appliedProgramIds: number[];
   joinedAt: string;
 }
@@ -425,7 +482,7 @@ export type AppRoute =
   | { name: 'book'; bookId: number; isbn?: string }
   | { name: 'author'; authorId: number }
   | { name: 'libraries' }
-  | { name: 'library'; libraryId: number }
+  | { name: 'library'; libraryId: string }
   | { name: 'wrapped' }
   | { name: 'sitemap' }
   | { name: 'legal'; doc: 'privacy' | 'terms' | 'email-policy' | 'regulations' | 'accessibility' }

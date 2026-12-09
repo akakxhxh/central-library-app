@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
   BookmarkPlus,
   BookOpenCheck,
   Check,
   ExternalLink,
   Heart,
+  Loader2,
   Share2,
 } from 'lucide-react';
 import { KDC_COLOR_MAP } from '../data/mockData';
@@ -15,9 +17,10 @@ import {
   getBookCoverSourceLabel,
   getCachedBookCoverSync,
   getFriendlyApiErrorMessage,
+  getKstTodayDateString,
   normalizeCoverIsbn13,
 } from '../services/libraryService';
-import { AppRoute, Author, Book, MemberProfile, ReadingLog } from '../types/library';
+import { AppRoute, Author, Book, MemberProfile, ReadingSource } from '../types/library';
 import { BookCard } from '../components/cards/BookCard';
 import { RelatedAuthorCard } from '../components/cards/RelatedAuthorCard';
 import {
@@ -37,12 +40,10 @@ interface BookDetailPageProps {
   onQuickAddLibrary: (book: Book) => void;
   onToggleWishlist: (bookId: number) => void;
   onCreateReadingLog: (payload: {
-    bookId: number;
-    readDate: string;
-    status: ReadingLog['status'];
-    rating: number;
-    note: string;
-  }) => void;
+    isbn13: string;
+    readingDate: string;
+    readingSource: ReadingSource;
+  }) => Promise<void>;
   onRequireLogin: () => void;
   onBookLoaded?: (book: Book) => void;
 }
@@ -68,11 +69,12 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
+  const kstToday = getKstTodayDateString();
   const [showLogForm, setShowLogForm] = useState(false);
-  const [readDate, setReadDate] = useState('2026-11-30');
-  const [status, setStatus] = useState<ReadingLog['status']>('완독');
-  const [rating, setRating] = useState(5);
-  const [note, setNote] = useState('');
+  const [readDate, setReadDate] = useState<string>(kstToday);
+  const [readingSource, setReadingSource] = useState<ReadingSource>('personal');
+  const [submittingLog, setSubmittingLog] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [logSavedToast, setLogSavedToast] = useState(false);
   const onBookLoadedRef = useRef(onBookLoaded);
@@ -209,23 +211,32 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSubmitLog = (e: React.FormEvent) => {
+  const handleSubmitLog = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) {
       onRequireLogin();
       return;
     }
-    onCreateReadingLog({
-      bookId: book.bookId,
-      readDate,
-      status,
-      rating,
-      note: note.trim() || `${book.title} 독서 기록`,
-    });
-    setNote('');
-    setShowLogForm(false);
-    setLogSavedToast(true);
-    setTimeout(() => setLogSavedToast(false), 2500);
+    if (!readDate) {
+      setLogError('독서 일자를 선택해 주세요.');
+      return;
+    }
+    setSubmittingLog(true);
+    setLogError(null);
+    try {
+      await onCreateReadingLog({
+        isbn13: book.isbn,
+        readingDate: readDate,
+        readingSource,
+      });
+      setShowLogForm(false);
+      setLogSavedToast(true);
+      setTimeout(() => setLogSavedToast(false), 3000);
+    } catch (err) {
+      setLogError(getFriendlyApiErrorMessage(err));
+    } finally {
+      setSubmittingLog(false);
+    }
   };
 
   const isWishlisted = currentUser?.wishlistBookIds.includes(book.bookId) ?? false;
@@ -400,6 +411,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                   onRequireLogin();
                   return;
                 }
+                setLogError(null);
                 setShowLogForm((prev) => !prev);
               }}
               className="inline-flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-5 py-2.5 text-sm font-semibold text-[#183B60] transition-colors hover:bg-[#EAF2F8] dark:border-white/25 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
@@ -456,15 +468,21 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
       {/* Inline Reading Log Registration Form */}
       {showLogForm && (
         <form
-          onSubmit={handleSubmitLog}
+          onSubmit={(e) => void handleSubmitLog(e)}
           className="rounded-lg bg-white p-6 border border-[#DDE4EC] space-y-4 shadow-xs dark:bg-[#1E1E1E] dark:border-white/10"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-              『{book.title}』 독서 기록 남기기
-            </h2>
+            <div>
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                『{book.title}』 독서 기록 남기기
+              </h2>
+              <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                같은 도서는 하루에 한 건의 독서 기록만 등록할 수 있으며, 오늘({kstToday}) 이후 날짜는 선택할 수 없습니다.
+              </p>
+            </div>
             <button
               type="button"
+              disabled={submittingLog}
               onClick={() => setShowLogForm(false)}
               className="text-xs text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
@@ -472,69 +490,68 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
+              <label className="block text-xs font-semibold text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
                 독서 일자
               </label>
               <input
                 type="date"
+                required
+                min="1900-01-01"
+                max={kstToday}
+                disabled={submittingLog}
                 value={readDate}
-                onChange={(e) => setReadDate(e.target.value)}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                onChange={(e) => {
+                  setReadDate(e.target.value);
+                  if (logError) setLogError(null);
+                }}
+                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm font-mono-num text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               />
             </div>
             <div>
-              <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
-                독서 상태
+              <label className="block text-xs font-semibold text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
+                열독 경로
               </label>
               <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as ReadingLog['status'])}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                disabled={submittingLog}
+                value={readingSource}
+                onChange={(e) => {
+                  setReadingSource(e.target.value as ReadingSource);
+                  if (logError) setLogError(null);
+                }}
+                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
-                <option value="완독">완독</option>
-                <option value="읽는 중">읽는 중</option>
-                <option value="발췌 독서">발췌 독서</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
-                별점
-              </label>
-              <select
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
-              >
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <option key={n} value={n}>
-                    {n}점
-                  </option>
-                ))}
+                <option value="personal">개인 소장·직접 읽음</option>
+                <option value="borrowed">도서관 대출</option>
+                <option value="onsite">관내 열람</option>
               </select>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
-              감상 메모
-            </label>
-            <textarea
-              rows={3}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="인상 깊었던 문장이나 생각을 기록하세요."
-              className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
-            />
-          </div>
+          {logError && (
+            <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{logError}</span>
+            </div>
+          )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submittingLog}
+              onClick={() => setShowLogForm(false)}
+              className="rounded-full px-4 py-2 text-xs font-medium text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+            >
+              취소
+            </button>
             <button
               type="submit"
-              className="rounded-full bg-[#006EB5] px-6 py-2 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              disabled={submittingLog}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-6 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
             >
-              기록 저장
+              {submittingLog && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>기록 저장</span>
             </button>
           </div>
         </form>

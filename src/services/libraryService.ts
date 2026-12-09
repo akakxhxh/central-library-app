@@ -7,9 +7,17 @@ import {
   BookAuthorLink,
   KdcCategory,
   KdcCode,
+  LibraryCollection,
+  LibraryDetailResult,
+  LoanRecord,
   MemberProfile,
   MemberRecommendationsResult,
+  PaginatedLibrariesResult,
+  PaginatedLoansResult,
+  PaginatedReadingLogsResult,
   PublicPopularRecommendationsResult,
+  ReadingLog,
+  ReadingSource,
   RecommendationColdStartMode,
   RecommendationItem,
   RecommendationSection,
@@ -1285,5 +1293,681 @@ export async function fetchMyRecommendationsApi(
     },
   };
 }
+
+export function getKstTodayDateString(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+export function getReadingSourceLabel(source?: ReadingSource): string {
+  if (source === 'borrowed') return '도서관 대출';
+  if (source === 'onsite') return '관내 열람';
+  return '개인 소장·직접 읽음';
+}
+
+interface ApiReadingLogDto {
+  readingId: string;
+  memberId: number;
+  isbn13: string;
+  readingDate: string;
+  readingSource: ReadingSource;
+  createdAt: string;
+  book: ApiBookDto;
+}
+
+interface ApiLoanRecordDto {
+  loanId: number;
+  memberId: number;
+  isbn13: string;
+  loanDate: string;
+  returnDate: string | null;
+  status: '대출 중' | '반납 완료';
+  book: ApiBookDto;
+}
+
+interface ApiLibrarySummaryDto {
+  libraryId: string;
+  ownerMemberId: number;
+  ownerNickname: string;
+  isOwner: boolean;
+  title: string;
+  description: string | null;
+  isPublic: boolean;
+  bookCount: number;
+  saveCount: number;
+  isSavedByMe: boolean;
+  previewBooks: ApiBookDto[];
+  bookIsbns: string[];
+  createdAt: string;
+  updatedAt: string;
+  isDemoVirtualUser: boolean;
+}
+
+function mapApiReadingLogDto(dto: ApiReadingLogDto): ReadingLog {
+  const mappedBook = mapApiBookToBook(dto.book);
+  return {
+    logId: Number(dto.readingId) || isbnToNumericId(dto.isbn13),
+    readingId: String(dto.readingId),
+    memberId: dto.memberId,
+    bookId: mappedBook.bookId,
+    isbn13: dto.isbn13,
+    readDate: dto.readingDate,
+    readingSource: dto.readingSource,
+    book: mappedBook,
+    createdAt: dto.createdAt,
+  };
+}
+
+function mapApiLoanRecordDto(dto: ApiLoanRecordDto): LoanRecord {
+  const mappedBook = mapApiBookToBook(dto.book);
+  return {
+    loanId: dto.loanId,
+    memberId: dto.memberId,
+    bookId: mappedBook.bookId,
+    isbn13: dto.isbn13,
+    book: mappedBook,
+    loanDate: dto.loanDate,
+    returnDate: dto.returnDate,
+    status: dto.status,
+  };
+}
+
+export function mapApiLibrarySummaryDto(dto: ApiLibrarySummaryDto): LibraryCollection {
+  const previewBooks = dto.previewBooks.map(mapApiBookToBook);
+  const bookIsbns = dto.bookIsbns ?? [];
+  return {
+    libraryId: String(dto.libraryId),
+    ownerMemberId: dto.ownerMemberId,
+    ownerNickname: dto.ownerNickname,
+    isOwner: dto.isOwner,
+    title: dto.title,
+    description: dto.description ?? '',
+    isPublic: Boolean(dto.isPublic),
+    bookIds: bookIsbns.map(isbnToNumericId),
+    bookIsbns,
+    bookCount: dto.bookCount,
+    previewBooks,
+    saveCount: dto.saveCount,
+    isSavedByMe: Boolean(dto.isSavedByMe),
+    createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
+    isDemoVirtualUser: Boolean(dto.isDemoVirtualUser),
+  };
+}
+
+export async function fetchMyReadingLogsApi(
+  options?: {
+    q?: string;
+    source?: 'all' | ReadingSource;
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedReadingLogsResult> {
+  const params = new URLSearchParams();
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.source && options.source !== 'all') params.set('source', options.source);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/reading-logs?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '독서 기록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiReadingLogDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    kstToday: string;
+    monthlyCounts: { month: string; count: number }[];
+  };
+
+  return {
+    items: data.items.map(mapApiReadingLogDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+    kstToday: data.kstToday,
+    monthlyCounts: data.monthlyCounts,
+  };
+}
+
+export async function createMyReadingLogApi(payload: {
+  isbn13: string;
+  readingDate: string;
+  readingSource: ReadingSource;
+}): Promise<ReadingLog> {
+  const res = await fetch('/api/me/reading-logs', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '독서 기록 등록에 실패했습니다.');
+  }
+  const data = (await res.json()) as { item: ApiReadingLogDto };
+  return mapApiReadingLogDto(data.item);
+}
+
+export async function updateMyReadingLogApi(
+  readingId: string,
+  payload: {
+    readingDate?: string;
+    readingSource?: ReadingSource;
+  }
+): Promise<ReadingLog> {
+  const res = await fetch(`/api/me/reading-logs/${encodeURIComponent(readingId)}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '독서 기록 수정에 실패했습니다.');
+  }
+  const data = (await res.json()) as { item: ApiReadingLogDto };
+  return mapApiReadingLogDto(data.item);
+}
+
+export async function deleteMyReadingLogApi(readingId: string): Promise<string> {
+  const res = await fetch(`/api/me/reading-logs/${encodeURIComponent(readingId)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '독서 기록 삭제에 실패했습니다.');
+  }
+  const data = (await res.json()) as { deletedReadingId: string };
+  return String(data.deletedReadingId);
+}
+
+export async function fetchMyLoansReadOnlyApi(
+  options?: {
+    q?: string;
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedLoansResult> {
+  const params = new URLSearchParams();
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/loans?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '도서관 대출 이력을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiLoanRecordDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    activeCount: number;
+    monthlyCounts: { month: string; count: number }[];
+  };
+
+  return {
+    items: data.items.map(mapApiLoanRecordDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+    activeCount: data.activeCount,
+    monthlyCounts: data.monthlyCounts,
+  };
+}
+
+export async function fetchPublicLibrariesApi(
+  options?: {
+    q?: string;
+    sort?: 'latest' | 'popular';
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedLibrariesResult> {
+  const params = new URLSearchParams();
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/libraries/public?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '공개 라이브러리 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiLibrarySummaryDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiLibrarySummaryDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchMyLibrariesApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedLibrariesResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/libraries?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '내 라이브러리 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiLibrarySummaryDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiLibrarySummaryDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchSavedLibrariesApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedLibrariesResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/saved-libraries?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '저장한 라이브러리 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiLibrarySummaryDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiLibrarySummaryDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchLibraryDetailApi(
+  libraryId: string,
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<LibraryDetailResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(
+    `/api/libraries/${encodeURIComponent(libraryId)}?${params.toString()}`,
+    {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal,
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 상세 정보를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    library: ApiLibrarySummaryDto;
+    books: { sortOrder: number; addedAt: string; book: ApiBookDto }[];
+    totalBooks: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    library: mapApiLibrarySummaryDto(data.library),
+    books: data.books.map((item) => ({
+      sortOrder: item.sortOrder,
+      addedAt: item.addedAt,
+      book: mapApiBookToBook(item.book),
+    })),
+    totalBooks: data.totalBooks,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function createMyLibraryApi(payload: {
+  title: string;
+  description?: string;
+  isPublic?: boolean;
+  initialIsbn13?: string;
+}): Promise<LibraryCollection> {
+  const res = await fetch('/api/me/libraries', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 생성에 실패했습니다.');
+  }
+  const data = (await res.json()) as { library: ApiLibrarySummaryDto };
+  return mapApiLibrarySummaryDto(data.library);
+}
+
+export async function updateMyLibraryApi(
+  libraryId: string,
+  payload: {
+    title?: string;
+    description?: string | null;
+    isPublic?: boolean;
+  }
+): Promise<LibraryCollection> {
+  const res = await fetch(`/api/me/libraries/${encodeURIComponent(libraryId)}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 정보 수정에 실패했습니다.');
+  }
+  const data = (await res.json()) as { library: ApiLibrarySummaryDto };
+  return mapApiLibrarySummaryDto(data.library);
+}
+
+export async function deleteMyLibraryApi(libraryId: string): Promise<string> {
+  const res = await fetch(`/api/me/libraries/${encodeURIComponent(libraryId)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 삭제에 실패했습니다.');
+  }
+  const data = (await res.json()) as { deletedLibraryId: string };
+  return String(data.deletedLibraryId);
+}
+
+export async function addBookToMyLibraryApi(
+  libraryId: string,
+  isbn13: string
+): Promise<LibraryCollection> {
+  const res = await fetch(
+    `/api/me/libraries/${encodeURIComponent(libraryId)}/books`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ isbn13 }),
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리에 도서를 추가하지 못했습니다.');
+  }
+  const data = (await res.json()) as { library: ApiLibrarySummaryDto };
+  return mapApiLibrarySummaryDto(data.library);
+}
+
+export async function removeBookFromMyLibraryApi(
+  libraryId: string,
+  isbn13: string
+): Promise<LibraryCollection> {
+  const res = await fetch(
+    `/api/me/libraries/${encodeURIComponent(libraryId)}/books/${encodeURIComponent(isbn13)}`,
+    {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리에서 도서를 제거하지 못했습니다.');
+  }
+  const data = (await res.json()) as { library: ApiLibrarySummaryDto };
+  return mapApiLibrarySummaryDto(data.library);
+}
+
+export async function reorderMyLibraryBooksApi(
+  libraryId: string,
+  orderedIsbns: string[]
+): Promise<LibraryCollection> {
+  const res = await fetch(
+    `/api/me/libraries/${encodeURIComponent(libraryId)}/books/order`,
+    {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ orderedIsbns }),
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '도서 순서 저장에 실패했습니다.');
+  }
+  const data = (await res.json()) as { library: ApiLibrarySummaryDto };
+  return mapApiLibrarySummaryDto(data.library);
+}
+
+export async function savePublicLibraryApi(
+  libraryId: string
+): Promise<{ libraryId: string; saved: boolean; saveCount: number }> {
+  const res = await fetch(
+    `/api/me/saved-libraries/${encodeURIComponent(libraryId)}`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({}),
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 저장에 실패했습니다.');
+  }
+  return (await res.json()) as { libraryId: string; saved: boolean; saveCount: number };
+}
+
+export async function unsavePublicLibraryApi(
+  libraryId: string
+): Promise<{ libraryId: string; saved: boolean; saveCount: number }> {
+  const res = await fetch(
+    `/api/me/saved-libraries/${encodeURIComponent(libraryId)}`,
+    {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        Accept: 'application/json',
+      },
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '라이브러리 저장 해제에 실패했습니다.');
+  }
+  return (await res.json()) as { libraryId: string; saved: boolean; saveCount: number };
+}
+
+export interface MonthlyActivityPoint {
+  monthNumber: number;
+  label: string;
+  logCount: number;
+  loanCount: number;
+}
+
+function parseMonthNumber(rawMonth: string | undefined | null): number | null {
+  if (typeof rawMonth !== 'string') return null;
+  const trimmed = rawMonth.trim();
+  const match = /^0?(\d{1,2})\s*월?$/.exec(trimmed);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isInteger(num) && num >= 1 && num <= 12 ? num : null;
+}
+
+export function buildMonthlyActivitySeries(
+  logsMonthlyCounts: { month: string; count: number }[],
+  loansMonthlyCounts: { month: string; count: number }[]
+): MonthlyActivityPoint[] {
+  const logMap = new Map<number, number>();
+  for (const item of logsMonthlyCounts) {
+    const monthNum = parseMonthNumber(item?.month);
+    if (monthNum !== null) {
+      const safeCount = Number.isFinite(Number(item.count)) ? Math.max(0, Number(item.count)) : 0;
+      logMap.set(monthNum, (logMap.get(monthNum) ?? 0) + safeCount);
+    }
+  }
+
+  const loanMap = new Map<number, number>();
+  for (const item of loansMonthlyCounts) {
+    const monthNum = parseMonthNumber(item?.month);
+    if (monthNum !== null) {
+      const safeCount = Number.isFinite(Number(item.count)) ? Math.max(0, Number(item.count)) : 0;
+      loanMap.set(monthNum, (loanMap.get(monthNum) ?? 0) + safeCount);
+    }
+  }
+
+  return Array.from({ length: 12 }, (_, idx) => {
+    const monthNumber = idx + 1;
+    return {
+      monthNumber,
+      label: `${monthNumber}월`,
+      logCount: logMap.get(monthNumber) ?? 0,
+      loanCount: loanMap.get(monthNumber) ?? 0,
+    };
+  });
+}
+
+export function mergePaginatedItemsByKey<T>(
+  existing: T[],
+  incoming: T[],
+  getKey: (item: T) => string | number
+): T[] {
+  const indexByKey = new Map<string | number, number>();
+  const merged = [...existing];
+  for (let i = 0; i < merged.length; i += 1) {
+    indexByKey.set(getKey(merged[i]), i);
+  }
+  for (const item of incoming) {
+    const key = getKey(item);
+    const existingIdx = indexByKey.get(key);
+    if (existingIdx !== undefined) {
+      merged[existingIdx] = item;
+    } else {
+      indexByKey.set(key, merged.length);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export function hasIncompleteWrappedData(params: {
+  loadedLoansCount: number;
+  totalLoansCount: number;
+  loadedReadingLogsCount: number;
+  totalReadingLogsCount: number;
+}): boolean {
+  const {
+    loadedLoansCount,
+    totalLoansCount,
+    loadedReadingLogsCount,
+    totalReadingLogsCount,
+  } = params;
+  return totalLoansCount > loadedLoansCount || totalReadingLogsCount > loadedReadingLogsCount;
+}
+
 
 

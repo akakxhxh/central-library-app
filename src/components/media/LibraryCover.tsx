@@ -14,9 +14,14 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
   books,
   className = '',
 }) => {
-  const libraryBooks = library.bookIds
-    .map((id) => books.find((b) => b.bookId === id))
-    .filter((b): b is Book => Boolean(b));
+  const libraryBooks =
+    library.previewBooks !== undefined
+      ? library.previewBooks
+      : library.bookIds
+          .map((id) => books.find((b) => b.bookId === id))
+          .filter((b): b is Book => Boolean(b));
+
+  const totalBookCount = library.bookCount ?? libraryBooks.length;
 
   // Editorial chart-style cover (like Spotify Top 50 / Global Charts reference)
   if (library.curatorTag && library.accentColor) {
@@ -34,7 +39,7 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
             중앙도서관 큐레이션
           </span>
           <span className="font-mono-num text-[11px] text-white/75">
-            {libraryBooks.length}권
+            {totalBookCount}권
           </span>
         </div>
 
@@ -92,7 +97,7 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
       >
         {libraryBooks.slice(0, 2).map((b) => (
           <div
-            key={b.bookId}
+            key={b.isbn || b.bookId}
             className="h-full overflow-hidden rounded-[4px] flex items-center justify-center bg-white/90 dark:bg-[#111111] p-1.5"
           >
             <BookCover book={b} compact />
@@ -114,7 +119,7 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
         <div className="grid grid-rows-2 gap-1 h-full">
           {libraryBooks.slice(1, 3).map((b) => (
             <div
-              key={b.bookId}
+              key={b.isbn || b.bookId}
               className="overflow-hidden rounded-[4px] bg-white/90 dark:bg-[#111111] flex items-center justify-center p-1"
             >
               <div className="w-3/5">
@@ -134,7 +139,7 @@ export const LibraryCover: React.FC<LibraryCoverProps> = ({
     >
       {libraryBooks.slice(0, 4).map((b) => (
         <div
-          key={b.bookId}
+          key={b.isbn || b.bookId}
           className="overflow-hidden rounded-[4px] bg-white/90 dark:bg-[#111111] flex items-center justify-center p-1"
         >
           <div className="w-[62%]">

@@ -5,6 +5,8 @@ import {
   BookPlus,
   CalendarCheck,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Heart,
   Info,
@@ -21,7 +23,10 @@ import {
 import { MOCK_PROGRAMS } from '../data/mockData';
 import {
   fetchAuthorsApi,
+  fetchMyLoansReadOnlyApi,
+  fetchMyReadingLogsApi,
   getFriendlyApiErrorMessage,
+  getReadingSourceLabel,
 } from '../services/libraryService';
 import {
   AgeGroup,
@@ -54,16 +59,27 @@ interface MyLibraryPageProps {
   authors: Author[];
   books: Book[];
   libraries: LibraryCollection[];
+  myLibrariesTotal?: number;
+  hasMoreMyLibraries?: boolean;
+  loadingMoreMyLibraries?: boolean;
+  onLoadMoreMyLibraries?: () => void;
+  savedLibraries?: LibraryCollection[];
+  savedLibrariesTotal?: number;
+  hasMoreSavedLibraries?: boolean;
+  loadingMoreSavedLibraries?: boolean;
+  onLoadMoreSavedLibraries?: () => void;
   communities: Community[];
   posts: CommunityPost[];
   comments: PostComment[];
   loans: LoanRecord[];
+  loansTotal?: number;
+  loansActiveCount?: number;
   reservations: BookReservation[];
   hopeRequests: HopeBookRequest[];
   readingLogs: ReadingLog[];
+  readingLogsTotal?: number;
   onNavigate: (route: AppRoute) => void;
   onQuickAddLibrary: (book: Book) => void;
-  onExtendLoan: (loanId: number) => void;
   onCancelReservation: (reservationId: number) => void;
   onToggleWishlist: (bookId: number) => void;
   onToggleApplyProgram: (programId: number) => void;
@@ -72,6 +88,8 @@ interface MyLibraryPageProps {
   onOpenCreateLibrary: () => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
 }
+
+const MY_LIBRARY_RECORDS_PAGE_SIZE = 15;
 
 const TAB_ITEMS: { id: MyLibraryTab; label: string }[] = [
   { id: 'overview', label: '회원 기본정보' },
@@ -96,16 +114,27 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   authors,
   books,
   libraries,
+  myLibrariesTotal,
+  hasMoreMyLibraries = false,
+  loadingMoreMyLibraries = false,
+  onLoadMoreMyLibraries,
+  savedLibraries: savedLibrariesProp,
+  savedLibrariesTotal,
+  hasMoreSavedLibraries = false,
+  loadingMoreSavedLibraries = false,
+  onLoadMoreSavedLibraries,
   communities,
   posts,
   comments,
   loans,
+  loansTotal,
+  loansActiveCount,
   reservations,
   hopeRequests,
   readingLogs,
+  readingLogsTotal,
   onNavigate,
   onQuickAddLibrary,
-  onExtendLoan,
   onCancelReservation,
   onToggleWishlist,
   onToggleApplyProgram,
@@ -130,9 +159,42 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const [savingFavAuthors, setSavingFavAuthors] = useState(false);
   const [favAuthorsError, setFavAuthorsError] = useState<string | null>(null);
 
+  // Server-paginated Loans & Reading Logs tabs (supports >50 / 100 / 130+ records cleanly)
+  const [loansPage, setLoansPage] = useState(1);
+  const [pagedLoans, setPagedLoans] = useState<LoanRecord[]>([]);
+  const [pagedLoansTotal, setPagedLoansTotal] = useState<number | null>(null);
+  const [pagedLoansTotalPages, setPagedLoansTotalPages] = useState(1);
+  const [pagedLoansActiveCount, setPagedLoansActiveCount] = useState<number | null>(null);
+  const [loadingLoansTab, setLoadingLoansTab] = useState(false);
+  const [loansTabError, setLoansTabError] = useState<string | null>(null);
+  const [loansReloadNonce, setLoansReloadNonce] = useState(0);
+
+  const [logsPage, setLogsPage] = useState(1);
+  const [pagedLogs, setPagedLogs] = useState<ReadingLog[]>([]);
+  const [pagedLogsTotal, setPagedLogsTotal] = useState<number | null>(null);
+  const [pagedLogsTotalPages, setPagedLogsTotalPages] = useState(1);
+  const [loadingLogsTab, setLoadingLogsTab] = useState(false);
+  const [logsTabError, setLogsTabError] = useState<string | null>(null);
+  const [logsReloadNonce, setLogsReloadNonce] = useState(0);
+
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  useEffect(() => {
+    setLoansPage(1);
+    setPagedLoans([]);
+    setPagedLoansTotal(null);
+    setPagedLoansTotalPages(1);
+    setPagedLoansActiveCount(null);
+    setLoansTabError(null);
+    setLogsPage(1);
+    setPagedLogs([]);
+    setPagedLogsTotal(null);
+    setPagedLogsTotalPages(1);
+    setLogsTabError(null);
+    setEditingAuthors(false);
+  }, [currentUser?.memberId]);
 
   useEffect(() => {
     if (currentUser) {
@@ -147,6 +209,61 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [authorQuery]);
+
+  useEffect(() => {
+    if (!currentUser || tab !== 'loans') return;
+    const controller = new AbortController();
+    setLoadingLoansTab(true);
+    setLoansTabError(null);
+
+    fetchMyLoansReadOnlyApi(
+      { page: loansPage, limit: MY_LIBRARY_RECORDS_PAGE_SIZE },
+      controller.signal
+    )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setPagedLoans(res.items);
+        setPagedLoansTotal(res.total);
+        setPagedLoansTotalPages(res.totalPages);
+        setPagedLoansActiveCount(res.activeCount);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setLoansTabError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingLoansTab(false);
+      });
+
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, loansPage, loansReloadNonce]);
+
+  useEffect(() => {
+    if (!currentUser || tab !== 'logs') return;
+    const controller = new AbortController();
+    setLoadingLogsTab(true);
+    setLogsTabError(null);
+
+    fetchMyReadingLogsApi(
+      { page: logsPage, limit: MY_LIBRARY_RECORDS_PAGE_SIZE },
+      controller.signal
+    )
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setPagedLogs(res.items);
+        setPagedLogsTotal(res.total);
+        setPagedLogsTotalPages(res.totalPages);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setLogsTabError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingLogsTab(false);
+      });
+
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, logsPage, logsReloadNonce]);
 
   useEffect(() => {
     if (!editingAuthors || tab !== 'authors') return;
@@ -210,6 +327,10 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
   const myLoans = loans.filter((l) => l.memberId === currentUser.memberId);
   const activeLoans = myLoans.filter((l) => l.status === '대출 중');
+  const effectiveLoansActiveCount = pagedLoansActiveCount ?? loansActiveCount ?? activeLoans.length;
+  const effectiveLoansTotal = pagedLoansTotal ?? loansTotal ?? myLoans.length;
+  const displayedLoans = pagedLoansTotal !== null ? pagedLoans : myLoans;
+
   const myReservations = reservations.filter(
     (r) => r.memberId === currentUser.memberId
   );
@@ -228,10 +349,16 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const myLibraries = libraries.filter(
     (l) => l.ownerMemberId === currentUser.memberId
   );
-  const savedLibraries = libraries.filter((l) =>
-    currentUser.savedLibraryIds.includes(l.libraryId)
-  );
+  const effectiveMyLibrariesTotal = myLibrariesTotal ?? myLibraries.length;
+  const savedLibraries =
+    savedLibrariesProp ??
+    libraries.filter((l) =>
+      currentUser.savedLibraryIds.includes(l.libraryId)
+    );
+  const effectiveSavedLibrariesTotal = savedLibrariesTotal ?? savedLibraries.length;
   const myLogs = readingLogs.filter((r) => r.memberId === currentUser.memberId);
+  const effectiveLogsTotal = pagedLogsTotal ?? readingLogsTotal ?? myLogs.length;
+  const displayedLogs = pagedLogsTotal !== null ? pagedLogs : myLogs;
   const myCommunities = communities.filter((c) =>
     currentUser.joinedCommunityIds.includes(c.communityId)
   );
@@ -299,11 +426,11 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
         <section className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: '대출 중 도서', val: `${activeLoans.length} / 7권`, go: 'loans' as MyLibraryTab },
+              { label: '대출 중 도서', val: `${effectiveLoansActiveCount.toLocaleString()} / 7권`, go: 'loans' as MyLibraryTab },
               { label: '예약 도서', val: `${myReservations.length}건`, go: 'reservations' as MyLibraryTab },
               { label: '희망도서 신청', val: `${myHopeRequests.length}건`, go: 'hope' as MyLibraryTab },
               { label: '관심 도서', val: `${myWishlistBooks.length}권`, go: 'wishlist' as MyLibraryTab },
-              { label: '독서 기록', val: `${myLogs.length}건`, go: 'logs' as MyLibraryTab },
+              { label: '독서 기록', val: `${effectiveLogsTotal.toLocaleString()}건`, go: 'logs' as MyLibraryTab },
               { label: '신청 프로그램', val: `${myPrograms.length}건`, go: 'programs' as MyLibraryTab },
             ].map((kpi) => (
               <button
@@ -326,23 +453,25 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                  현재 대출 중인 도서 ({activeLoans.length})
+                  현재 대출 중인 도서 ({effectiveLoansActiveCount.toLocaleString()})
                 </h2>
                 <button
                   type="button"
                   onClick={() => setTab('loans')}
                   className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
                 >
-                  전체 대출 이력 →
+                  전체 대출 이력 ({effectiveLoansTotal.toLocaleString()}건) →
                 </button>
               </div>
               {activeLoans.length === 0 ? (
                 <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                  현재 대출 중인 도서가 없습니다.
+                  {effectiveLoansActiveCount > 0
+                    ? `현재 대출 중인 도서 ${effectiveLoansActiveCount}권이 있습니다. 전체 대출 이력 탭에서 확인해 주세요.`
+                    : '현재 대출 중인 도서가 없습니다.'}
                 </p>
               ) : (
-                activeLoans.map((loan) => {
-                  const book = books.find((b) => b.bookId === loan.bookId);
+                activeLoans.slice(0, 5).map((loan) => {
+                  const book = loan.book ?? books.find((b) => b.bookId === loan.bookId);
                   if (!book) return null;
                   return (
                     <div
@@ -350,21 +479,22 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                       className="flex items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigate({ name: 'book', bookId: book.bookId, isbn: book.isbn })
+                          }
+                          className="truncate text-left text-sm font-bold text-[#183B60] hover:underline dark:text-[#F5F5F5]"
+                        >
                           {book.title}
-                        </p>
+                        </button>
                         <p className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                          반납 예정일: {loan.dueDate}
+                          대출일: {loan.loanDate} · 읽기 전용 이력
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        disabled={(loan.extendedCount ?? 0) >= 1}
-                        onClick={() => onExtendLoan(loan.loanId)}
-                        className="rounded-full bg-[#006EB5] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] disabled:bg-[#EAF2F8] disabled:text-[#64748B] dark:bg-[#C9F56A] dark:text-[#080808] dark:disabled:bg-[#323232] dark:disabled:text-[#A7A7A7] shrink-0"
-                      >
-                        {(loan.extendedCount ?? 0) >= 1 ? '연장 완료' : '7일 연장'}
-                      </button>
+                      <span className="rounded-full bg-[#D5E7F5] px-3 py-1 text-[11px] font-bold text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A] shrink-0">
+                        {loan.status}
+                      </span>
                     </div>
                   );
                 })
@@ -443,96 +573,137 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                대출 및 반납 기록 ({myLoans.length}건)
+                대출 및 반납 기록 ({effectiveLoansTotal.toLocaleString()}건)
               </h2>
               <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                대출 기록은 도서 이용 이력이며, 실제 완독·감상은 [독서 기록]에서 별도로 관리됩니다.
+                도서관 원본 대출 이력(읽기 전용)입니다. 직접 읽은 기록 작성·수정은 [독서 기록]에서 이용할 수 있습니다.
               </p>
             </div>
             <span className="font-mono-num text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
-              현재 대출 {activeLoans.length} / 7권
+              현재 대출 {effectiveLoansActiveCount.toLocaleString()}권
             </span>
           </div>
 
-          {myLoans.length === 0 ? (
+          {loadingLoansTab ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B] dark:text-[#A7A7A7]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+              <span>도서관 대출 이력을 불러오는 중...</span>
+            </div>
+          ) : loansTabError ? (
+            <div className="rounded-lg border border-[#C62828]/30 bg-[#F5F7FA] p-5 text-center space-y-2.5 dark:bg-[#222222]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {loansTabError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setLoansReloadNonce((n) => n + 1)}
+                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 불러오기
+              </button>
+            </div>
+          ) : displayedLoans.length === 0 ? (
             <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
               아직 도서 대출 이력이 없습니다.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-[#DDE4EC] text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
-                    <th className="py-2.5 pr-3">도서명</th>
-                    <th className="py-2.5 px-3">대출일</th>
-                    <th className="py-2.5 px-3">반납예정일</th>
-                    <th className="py-2.5 px-3">상태</th>
-                    <th className="py-2.5 pl-3 text-right">연장</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DDE4EC] dark:divide-white/5">
-                  {myLoans.map((loan) => {
-                    const book = books.find((b) => b.bookId === loan.bookId);
-                    return (
-                      <tr
-                        key={loan.loanId}
-                        className="hover:bg-[#EAF2F8]/60 dark:hover:bg-[#222222]"
-                      >
-                        <td className="py-3 pr-3 font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                          {book ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                onNavigate({ name: 'book', bookId: book.bookId })
-                              }
-                              className="hover:text-[#006EB5] dark:hover:text-[#C9F56A] text-left"
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-[#DDE4EC] text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
+                      <th className="py-2.5 pr-3">도서명</th>
+                      <th className="py-2.5 px-3">대출일</th>
+                      <th className="py-2.5 px-3">반납일</th>
+                      <th className="py-2.5 px-3">상태</th>
+                      <th className="py-2.5 pl-3 text-right">독서 기록</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDE4EC] dark:divide-white/5">
+                    {displayedLoans.map((loan) => {
+                      const book = loan.book ?? books.find((b) => b.bookId === loan.bookId);
+                      return (
+                        <tr
+                          key={loan.loanId}
+                          className="hover:bg-[#EAF2F8]/60 dark:hover:bg-[#222222]"
+                        >
+                          <td className="py-3 pr-3 font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                            {book ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onNavigate({
+                                    name: 'book',
+                                    bookId: book.bookId,
+                                    isbn: book.isbn,
+                                  })
+                                }
+                                className="hover:text-[#006EB5] dark:hover:text-[#C9F56A] text-left"
+                              >
+                                {book.title}
+                              </button>
+                            ) : (
+                              `도서 #${loan.bookId}`
+                            )}
+                          </td>
+                          <td className="py-3 px-3 font-mono-num text-[#64748B] dark:text-[#A7A7A7]">
+                            {loan.loanDate}
+                          </td>
+                          <td className="py-3 px-3 font-mono-num text-[#212529] dark:text-[#D4D4D4]">
+                            {loan.returnDate ?? '-'}
+                          </td>
+                          <td className="py-3 px-3">
+                            <span
+                              className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                                loan.status === '대출 중'
+                                  ? 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A]'
+                                  : 'bg-[#EAF2F8] text-[#64748B] dark:bg-[#252525] dark:text-[#A7A7A7]'
+                              }`}
                             >
-                              {book.title}
-                            </button>
-                          ) : (
-                            `도서 #${loan.bookId}`
-                          )}
-                        </td>
-                        <td className="py-3 px-3 font-mono-num text-[#64748B] dark:text-[#A7A7A7]">
-                          {loan.loanDate}
-                        </td>
-                        <td className="py-3 px-3 font-mono-num text-[#212529] dark:text-[#D4D4D4]">
-                          {loan.dueDate}
-                        </td>
-                        <td className="py-3 px-3">
-                          <span
-                            className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                              loan.status === '대출 중'
-                                ? 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A]'
-                                : 'bg-[#EAF2F8] text-[#64748B] dark:bg-[#252525] dark:text-[#A7A7A7]'
-                            }`}
-                          >
-                            {loan.status}
-                          </span>
-                        </td>
-                        <td className="py-3 pl-3 text-right">
-                          {loan.status === '대출 중' ? (
-                            <button
-                              type="button"
-                              disabled={(loan.extendedCount ?? 0) >= 1}
-                              onClick={() => onExtendLoan(loan.loanId)}
-                              className="rounded-full bg-[#006EB5] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#183B60] disabled:bg-[#EAF2F8] disabled:text-[#64748B] dark:bg-[#C9F56A] dark:text-[#080808] dark:disabled:bg-[#2A2A2A] dark:disabled:text-[#A7A7A7]"
-                            >
-                              {(loan.extendedCount ?? 0) >= 1
-                                ? '1회 연장됨'
-                                : '7일 연장'}
-                            </button>
-                          ) : (
-                            <span className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                              {loan.returnDate ?? '-'}
+                              {loan.status}
                             </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className="py-3 pl-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => onNavigate({ name: 'reading-logs' })}
+                              className="rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1 text-[11px] font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                            >
+                              독서 기록 관리 →
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {pagedLoansTotalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={loansPage <= 1}
+                    onClick={() => setLoansPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                    {loansPage} / {pagedLoansTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={loansPage >= pagedLoansTotalPages}
+                    onClick={() => setLoansPage((p) => Math.min(pagedLoansTotalPages, p + 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -924,7 +1095,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-              내가 만든 라이브러리 ({myLibraries.length})
+              내가 만든 라이브러리 ({effectiveMyLibrariesTotal.toLocaleString()})
             </h2>
             <button
               type="button"
@@ -940,17 +1111,34 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               아직 만든 개인 라이브러리가 없습니다.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-              {myLibraries.map((lib) => (
-                <LibraryCard
-                  key={lib.libraryId}
-                  library={lib}
-                  books={books}
-                  onSelect={(id) =>
-                    onNavigate({ name: 'library', libraryId: id })
-                  }
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+                {myLibraries.map((lib) => (
+                  <LibraryCard
+                    key={lib.libraryId}
+                    library={lib}
+                    books={books}
+                    onSelect={(id) =>
+                      onNavigate({ name: 'library', libraryId: id })
+                    }
+                  />
+                ))}
+              </div>
+              {hasMoreMyLibraries && onLoadMoreMyLibraries && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMoreMyLibraries}
+                    onClick={onLoadMoreMyLibraries}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  >
+                    {loadingMoreMyLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      더 보기 ({myLibraries.length}/{effectiveMyLibrariesTotal.toLocaleString()})
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -959,24 +1147,41 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       {tab === 'saved' && (
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-            저장한 공개 라이브러리 ({savedLibraries.length})
+            저장한 공개 라이브러리 ({effectiveSavedLibrariesTotal.toLocaleString()})
           </h2>
           {savedLibraries.length === 0 ? (
             <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               다른 독자의 공개 라이브러리를 저장하면 이곳에 표시됩니다.
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-              {savedLibraries.map((lib) => (
-                <LibraryCard
-                  key={lib.libraryId}
-                  library={lib}
-                  books={books}
-                  onSelect={(id) =>
-                    onNavigate({ name: 'library', libraryId: id })
-                  }
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+                {savedLibraries.map((lib) => (
+                  <LibraryCard
+                    key={lib.libraryId}
+                    library={lib}
+                    books={books}
+                    onSelect={(id) =>
+                      onNavigate({ name: 'library', libraryId: id })
+                    }
+                  />
+                ))}
+              </div>
+              {hasMoreSavedLibraries && onLoadMoreSavedLibraries && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    disabled={loadingMoreSavedLibraries}
+                    onClick={onLoadMoreSavedLibraries}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  >
+                    {loadingMoreSavedLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>
+                      더 보기 ({savedLibraries.length}/{effectiveSavedLibrariesTotal.toLocaleString()})
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -988,7 +1193,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <div className="flex items-center gap-2">
               <BookMarked className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                직접 등록한 독서 기록 ({myLogs.length}건)
+                직접 등록한 독서 기록 ({effectiveLogsTotal.toLocaleString()}건)
               </h2>
             </div>
             <button
@@ -999,36 +1204,98 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               독서 기록 작성·관리 페이지로 →
             </button>
           </div>
-          {myLogs.length === 0 ? (
+          {loadingLogsTab ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B] dark:text-[#A7A7A7]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+              <span>독서 기록을 불러오는 중...</span>
+            </div>
+          ) : logsTabError ? (
+            <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {logsTabError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setLogsReloadNonce((n) => n + 1)}
+                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 불러오기
+              </button>
+            </div>
+          ) : displayedLogs.length === 0 ? (
             <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               직접 작성한 독서 기록이 아직 없습니다.
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {myLogs.map((log) => {
-                const book = books.find((b) => b.bookId === log.bookId);
-                return (
-                  <div
-                    key={log.logId}
-                    className="rounded-lg bg-white border border-[#DDE4EC] p-4 flex items-center justify-between gap-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5"
+            <div className="space-y-4">
+              <div className="space-y-2.5">
+                {displayedLogs.map((log) => {
+                  const book = log.book ?? books.find((b) => b.bookId === log.bookId);
+                  return (
+                    <div
+                      key={log.readingId ?? log.logId}
+                      className="rounded-lg bg-white border border-[#DDE4EC] p-4 flex items-center justify-between gap-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5"
+                    >
+                      <div className="min-w-0">
+                        {book ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate({
+                                name: 'book',
+                                bookId: book.bookId,
+                                isbn: book.isbn,
+                              })
+                            }
+                            className="text-left text-sm font-bold text-[#183B60] hover:text-[#006EB5] hover:underline dark:text-[#F5F5F5] truncate"
+                          >
+                            {book.title}
+                          </button>
+                        ) : (
+                          <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5] truncate">
+                            도서 #{log.bookId}
+                          </p>
+                        )}
+                        <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A7A7A7] line-clamp-1">
+                          {book?.authorNames.join(', ') || '저자 정보 없음'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right text-xs font-mono-num">
+                        <p className="text-[#006EB5] dark:text-[#C9F56A] font-bold">
+                          {getReadingSourceLabel(log.readingSource)}
+                        </p>
+                        <p className="text-[#64748B] dark:text-[#A7A7A7]">{log.readDate}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {pagedLogsTotalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={logsPage <= 1}
+                    onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5] truncate">
-                        {book?.title ?? `도서 #${log.bookId}`}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#64748B] dark:text-[#A7A7A7] line-clamp-1">
-                        {log.note}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right text-xs font-mono-num">
-                      <p className="text-[#287A50] dark:text-[#C9F56A] font-bold">
-                        {log.status}
-                      </p>
-                      <p className="text-[#64748B] dark:text-[#A7A7A7]">{log.readDate}</p>
-                    </div>
-                  </div>
-                );
-              })}
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                    {logsPage} / {pagedLogsTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={logsPage >= pagedLogsTotalPages}
+                    onClick={() => setLogsPage((p) => Math.min(pagedLogsTotalPages, p + 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>

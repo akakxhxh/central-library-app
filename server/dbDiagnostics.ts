@@ -15,6 +15,20 @@ export interface DbHealthSqlResults {
   tableCount: number | null;
 }
 
+export interface ReadingLogsColumnSchema {
+  columnName: string;
+  columnType: string;
+  isNullable: string;
+  columnDefault: string | null;
+}
+
+export interface ReadingLogsIndexSchema {
+  indexName: string;
+  nonUnique: number;
+  seqInIndex: number;
+  columnName: string;
+}
+
 export interface DbHealthReport {
   ok: boolean;
   environment: string;
@@ -29,6 +43,12 @@ export interface DbHealthReport {
     connectTimeoutMs: number;
   };
   results: DbHealthSqlResults | null;
+  readingLogsSchema?: {
+    accessible: boolean;
+    columns: ReadingLogsColumnSchema[];
+    indexes: ReadingLogsIndexSchema[];
+    errorCode?: string;
+  };
   error?: ClassifiedDbError;
 }
 
@@ -54,6 +74,20 @@ interface TotalMembersRow extends RowDataPacket {
 
 interface TableCountRow extends RowDataPacket {
   table_count: number;
+}
+
+interface ReadingLogColumnInfoRow extends RowDataPacket {
+  column_name: string;
+  column_type: string;
+  is_nullable: string;
+  column_default: string | null;
+}
+
+interface ReadingLogIndexInfoRow extends RowDataPacket {
+  index_name: string;
+  non_unique: number;
+  seq_in_index: number;
+  column_name: string;
 }
 
 export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
@@ -135,6 +169,59 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
       ['reading_wrapped']
     );
 
+    const activeDb = dbRows[0]?.database_name || 'reading_wrapped';
+    let readingLogsSchema: DbHealthReport['readingLogsSchema'];
+    try {
+      const [colRows] = await connection.query<ReadingLogColumnInfoRow[]>(
+        `SELECT COLUMN_NAME AS column_name,
+                COLUMN_TYPE AS column_type,
+                IS_NULLABLE AS is_nullable,
+                COLUMN_DEFAULT AS column_default
+         FROM information_schema.columns
+         WHERE table_schema = ?
+           AND table_name = 'reading_logs'
+         ORDER BY ORDINAL_POSITION ASC`,
+        [activeDb]
+      );
+      const [idxRows] = await connection.query<ReadingLogIndexInfoRow[]>(
+        `SELECT INDEX_NAME AS index_name,
+                NON_UNIQUE AS non_unique,
+                SEQ_IN_INDEX AS seq_in_index,
+                COLUMN_NAME AS column_name
+         FROM information_schema.statistics
+         WHERE table_schema = ?
+           AND table_name = 'reading_logs'
+         ORDER BY INDEX_NAME ASC, SEQ_IN_INDEX ASC`,
+        [activeDb]
+      );
+      readingLogsSchema = {
+        accessible: colRows.length > 0,
+        columns: colRows.map((r) => ({
+          columnName: String(r.column_name),
+          columnType: String(r.column_type),
+          isNullable: String(r.is_nullable),
+          columnDefault: r.column_default === null ? null : String(r.column_default),
+        })),
+        indexes: idxRows.map((r) => ({
+          indexName: String(r.index_name),
+          nonUnique: Number(r.non_unique),
+          seqInIndex: Number(r.seq_in_index),
+          columnName: String(r.column_name),
+        })),
+      };
+    } catch (schemaErr) {
+      const code =
+        schemaErr && typeof schemaErr === 'object' && 'code' in schemaErr
+          ? String((schemaErr as { code?: unknown }).code)
+          : 'SCHEMA_QUERY_ERROR';
+      readingLogsSchema = {
+        accessible: false,
+        columns: [],
+        indexes: [],
+        errorCode: code,
+      };
+    }
+
     return {
       ok: true,
       environment: process.env.NODE_ENV || 'development',
@@ -151,6 +238,7 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
         totalMembers: Number(memberRows[0]?.total_members ?? 0),
         tableCount: Number(tableRows[0]?.table_count ?? 0),
       },
+      readingLogsSchema,
     };
   } catch (err) {
     return {

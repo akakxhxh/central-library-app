@@ -16,6 +16,7 @@ import {
   fetchAuthorsApi,
   fetchBooksApi,
   fetchKdcCategoriesApi,
+  fetchPublicLibrariesApi,
   getFriendlyApiErrorMessage,
 } from '../services/libraryService';
 import {
@@ -120,6 +121,10 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
     totalPages: number;
   }>({ items: [], total: 0, totalPages: 1 });
 
+  const [publicLibsResult, setPublicLibsResult] = useState<{
+    items: LibraryCollection[];
+    total: number;
+  }>({ items: [], total: 0 });
   const [loadingBooks, setLoadingBooks] = useState(false);
   const [loadingAuthors, setLoadingAuthors] = useState(false);
   const [booksError, setBooksError] = useState<string | null>(null);
@@ -272,11 +277,36 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
     return () => controller.abort();
   }, [isAuthorTab, activeTab, debouncedQuery, debouncedAuthor, authorSortBy, authorPage, reloadNonce]);
 
+  useEffect(() => {
+    if (activeTab !== 'all') return;
+    const controller = new AbortController();
+    fetchPublicLibrariesApi(
+      {
+        q: debouncedQuery.trim() || undefined,
+        sort: 'popular',
+        page: 1,
+        limit: 6,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setPublicLibsResult({ items: res.items, total: res.total });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPublicLibsResult({ items: [], total: 0 });
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab, debouncedQuery, reloadNonce]);
+
   const q = debouncedQuery.trim().toLowerCase();
 
-  const matchedLibraries = libraries.filter((lib) => {
+  const matchedLibraries = publicLibsResult.items.length > 0 ? publicLibsResult.items : libraries.filter((lib) => {
     if (!lib.isPublic && lib.ownerMemberId !== currentUser?.memberId) return false;
-    if (!q) return true;
+    if (!q) return false;
     return (
       lib.title.toLowerCase().includes(q) ||
       lib.description.toLowerCase().includes(q) ||
@@ -895,12 +925,21 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
         </section>
       )}
 
-      {/* Results: Public Libraries (Demo) */}
+      {/* Results: Public Libraries (Real TiDB Cloud) */}
       {activeTab === 'all' && matchedLibraries.length > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
-            공개 라이브러리 ({matchedLibraries.length} · 시연)
-          </h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+              공개 라이브러리 ({publicLibsResult.total.toLocaleString()})
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'libraries' })}
+              className="text-xs font-bold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              전체보기 →
+            </button>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
             {matchedLibraries.map((lib) => (
               <LibraryCard

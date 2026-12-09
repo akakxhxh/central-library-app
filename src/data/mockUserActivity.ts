@@ -23,7 +23,7 @@ export const DEMO_USERS: MemberProfile[] = [
     favoriteAuthorIds: [1, 2, 6],
     wishlistBookIds: [106, 118, 120],
     joinedCommunityIds: [1, 2, 3, 7],
-    savedLibraryIds: [3, 4],
+    savedLibraryIds: ['3', '4'],
     appliedProgramIds: [1, 19],
     joinedAt: '2025-09-12',
   },
@@ -44,7 +44,7 @@ export const DEMO_USERS: MemberProfile[] = [
 
 export const MOCK_LIBRARIES: LibraryCollection[] = [
   {
-    libraryId: 1,
+    libraryId: '1',
     ownerMemberId: 1,
     ownerNickname: '김서연',
     title: '겨울밤 조용히 꺼내 읽는 한국 소설',
@@ -56,7 +56,7 @@ export const MOCK_LIBRARIES: LibraryCollection[] = [
     updatedAt: '2026-10-20',
   },
   {
-    libraryId: 2,
+    libraryId: '2',
     ownerMemberId: 1,
     ownerNickname: '김서연',
     title: '우주와 인간 사이, 다정한 SF & 과학',
@@ -68,7 +68,7 @@ export const MOCK_LIBRARIES: LibraryCollection[] = [
     updatedAt: '2026-11-11',
   },
   {
-    libraryId: 3,
+    libraryId: '3',
     ownerMemberId: 12,
     ownerNickname: '아카이브지기',
     title: '시연용 인기 대출 차트 Top 10',
@@ -82,7 +82,7 @@ export const MOCK_LIBRARIES: LibraryCollection[] = [
     accentColor: '#5B2A86',
   },
   {
-    libraryId: 4,
+    libraryId: '4',
     ownerMemberId: 15,
     ownerNickname: '사유의정원',
     title: 'AI 시대, 인문학과 역사를 다시 읽다',
@@ -96,7 +96,7 @@ export const MOCK_LIBRARIES: LibraryCollection[] = [
     accentColor: '#B86A1E',
   },
   {
-    libraryId: 5,
+    libraryId: '5',
     ownerMemberId: 22,
     ownerNickname: '밤산책독자',
     title: '하루 만에 완독하는 몰입 스릴러 & 판타지',
@@ -110,7 +110,7 @@ export const MOCK_LIBRARIES: LibraryCollection[] = [
     accentColor: '#1E5B63',
   },
   {
-    libraryId: 6,
+    libraryId: '6',
     ownerMemberId: 31,
     ownerNickname: '문장수집가',
     title: '예술과 언어의 온도를 높이는 산책',
@@ -258,8 +258,16 @@ export function computeWrappedSummary(
     };
   }
 
+  const attachedBooksMap = new Map<number, Book>();
+  memberLoans.forEach((l) => {
+    if (l.book) attachedBooksMap.set(l.bookId, l.book);
+  });
+  memberLogs.forEach((r) => {
+    if (r.book) attachedBooksMap.set(r.bookId, r.book);
+  });
+
   const usedBooks = uniqueBookIds
-    .map((id) => books.find((b) => b.bookId === id))
+    .map((id) => attachedBooksMap.get(id) ?? books.find((b) => b.bookId === id))
     .filter((b): b is Book => Boolean(b));
 
   const kdcCounts = new Map<KdcCode, { name: string; count: number; color: string }>();
