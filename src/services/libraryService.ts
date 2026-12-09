@@ -8,6 +8,12 @@ import {
   KdcCategory,
   KdcCode,
   MemberProfile,
+  MemberRecommendationsResult,
+  PublicPopularRecommendationsResult,
+  RecommendationColdStartMode,
+  RecommendationItem,
+  RecommendationSection,
+  RecommendationSectionKey,
   RegisterAgeGroup,
 } from '../types/library';
 
@@ -1145,4 +1151,139 @@ export async function completeMyOnboardingApi(options: {
     onboardingCompleted: Boolean(data.onboardingCompleted),
   };
 }
+
+interface ApiRecommendationItemDto {
+  book: ApiBookDto;
+  recommendationScore: number;
+  factorScores: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  matchedFavoriteAuthors: string[];
+  matchedGenreName: string | null;
+  reasons: string[];
+  primaryReason: string;
+  sourceBucket: RecommendationItem['sourceBucket'];
+  isSupplementPopular: boolean;
+}
+
+interface ApiRecommendationSectionDto {
+  key: RecommendationSectionKey;
+  title: string;
+  subtitle: string;
+  available: boolean;
+  emptyNotice: string | null;
+  items: ApiRecommendationItemDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+function mapApiRecommendationItem(dto: ApiRecommendationItemDto): RecommendationItem {
+  return {
+    ...dto,
+    book: mapApiBookToBook(dto.book),
+  };
+}
+
+function mapApiRecommendationSection(dto: ApiRecommendationSectionDto): RecommendationSection {
+  return {
+    ...dto,
+    items: dto.items.map(mapApiRecommendationItem),
+  };
+}
+
+export async function fetchPublicPopularRecommendationsApi(
+  options?: {
+    kdc?: KdcCode | 'all';
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PublicPopularRecommendationsResult> {
+  const params = new URLSearchParams();
+  if (options?.kdc && options.kdc !== 'all') params.set('kdc', options.kdc);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const data = await fetchJson<{
+    items: ApiRecommendationItemDto[];
+    kdc: KdcCode | 'all';
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    algorithmNote: string;
+  }>(`/api/recommendations/popular?${params.toString()}`, signal);
+
+  return {
+    items: data.items.map(mapApiRecommendationItem),
+    kdc: data.kdc,
+    page: data.page,
+    limit: data.limit,
+    total: data.total,
+    totalPages: data.totalPages,
+    algorithmNote: data.algorithmNote,
+  };
+}
+
+export async function fetchMyRecommendationsApi(
+  options?: {
+    section?: 'all' | RecommendationSectionKey;
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<MemberRecommendationsResult> {
+  const params = new URLSearchParams();
+  if (options?.section) params.set('section', options.section);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/recommendations?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '개인 맞춤형 추천 도서를 불러오지 못했습니다.');
+  }
+
+  const data = (await res.json()) as {
+    memberNickname: string;
+    coldStartMode: RecommendationColdStartMode;
+    activeWeights: MemberRecommendationsResult['activeWeights'];
+    baseWeights: MemberRecommendationsResult['baseWeights'];
+    weightsNote: string;
+    profileSummary: MemberRecommendationsResult['profileSummary'];
+    sections: {
+      personalized: ApiRecommendationSectionDto;
+      favoriteAuthors: ApiRecommendationSectionDto;
+      preferredGenre: ApiRecommendationSectionDto;
+      similarReaders: ApiRecommendationSectionDto;
+      popular: ApiRecommendationSectionDto;
+    };
+    requestedSection: 'all' | RecommendationSectionKey;
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+
+  return {
+    ...data,
+    sections: {
+      personalized: mapApiRecommendationSection(data.sections.personalized),
+      favoriteAuthors: mapApiRecommendationSection(data.sections.favoriteAuthors),
+      preferredGenre: mapApiRecommendationSection(data.sections.preferredGenre),
+      similarReaders: mapApiRecommendationSection(data.sections.similarReaders),
+      popular: mapApiRecommendationSection(data.sections.popular),
+    },
+  };
+}
+
 

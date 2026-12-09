@@ -103,3 +103,112 @@ export interface ApiAuthorDetailResponse {
   resolvedFromAuthorId?: number;
   redirectedToCanonical?: boolean;
 }
+
+export type RecommendationSectionKey =
+  | 'personalized'
+  | 'favorite-authors'
+  | 'preferred-genre'
+  | 'similar-readers'
+  | 'popular';
+
+export type RecommendationColdStartMode =
+  | 'full_hybrid'
+  | 'fav_and_genre_no_sim'
+  | 'fav_only'
+  | 'history_with_sim'
+  | 'history_no_sim'
+  | 'cold_start_popular';
+
+export interface ApiRecommendationItem {
+  book: ApiBook;
+  recommendationScore: number;
+  factorScores: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  matchedFavoriteAuthors: string[];
+  matchedGenreName: string | null;
+  reasons: string[];
+  primaryReason: string;
+  sourceBucket:
+    | 'personalized'
+    | 'favorite_author'
+    | 'preferred_genre'
+    | 'similar_readers'
+    | 'popular';
+  isSupplementPopular: boolean;
+}
+
+export interface ApiRecommendationSectionPayload {
+  key: RecommendationSectionKey;
+  title: string;
+  subtitle: string;
+  available: boolean;
+  emptyNotice: string | null;
+  items: ApiRecommendationItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ApiPublicPopularRecommendationsResponse {
+  items: ApiRecommendationItem[];
+  kdc: UiKdcCode | 'all';
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  algorithmNote: string;
+}
+
+export interface ApiMemberRecommendationsResponse {
+  memberNickname: string;
+  coldStartMode: RecommendationColdStartMode;
+  activeWeights: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  baseWeights: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  weightsNote: string;
+  profileSummary: {
+    favoriteAuthorCount: number;
+    favoriteAuthorNames: string[];
+    loanCount: number;
+    readingLogCount: number;
+    uniqueReadCount: number;
+    uncategorizedReadCount: number;
+    topGenres: {
+      kdcCode: UiKdcCode;
+      kdcName: string;
+      count: number;
+      share: number;
+    }[];
+    similarReaderCount: number;
+    hasSufficientReadingHistory: boolean;
+    needsOnboardingHint: boolean;
+    emptyReasonNotice: string | null;
+  };
+  sections: {
+    personalized: ApiRecommendationSectionPayload;
+    favoriteAuthors: ApiRecommendationSectionPayload;
+    preferredGenre: ApiRecommendationSectionPayload;
+    similarReaders: ApiRecommendationSectionPayload;
+    popular: ApiRecommendationSectionPayload;
+  };
+  requestedSection: 'all' | RecommendationSectionKey;
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+

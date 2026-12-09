@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Sparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { KDC_CATEGORIES, MOCK_CURATIONS } from '../data/mockData';
 import {
   fetchAuthorsApi,
@@ -21,6 +21,7 @@ import {
   BookGridSkeleton,
   CatalogErrorState,
 } from '../components/common/CatalogFeedback';
+import { PersonalizedRecommendationsPanel } from '../components/recommendations/PersonalizedRecommendationsPanel';
 
 interface CurationPageProps {
   initialTab?: CurationTab;
@@ -130,26 +131,6 @@ export const CurationPage: React.FC<CurationPageProps> = ({
     selectedAge === '전체'
       ? books
       : books.filter((b) => b.targetAge === selectedAge || b.targetAge === '전연령');
-
-  const personalizedBooks = currentUser
-    ? [...books]
-        .sort((a, b) => {
-          const aScore =
-            (a.authorIds.some((id) => currentUser.favoriteAuthorIds.includes(id)) ? 1000 : 0) +
-            a.readingLogCount;
-          const bScore =
-            (b.authorIds.some((id) => currentUser.favoriteAuthorIds.includes(id)) ? 1000 : 0) +
-            b.readingLogCount;
-          return bScore - aScore;
-        })
-        .slice(0, 12)
-    : [];
-
-  const favoriteAuthorBooks = currentUser
-    ? books.filter((b) =>
-        b.authorIds.some((id) => currentUser.favoriteAuthorIds.includes(id))
-      )
-    : [];
 
   return (
     <div className="space-y-8 pb-12">
@@ -434,61 +415,15 @@ export const CurationPage: React.FC<CurationPageProps> = ({
             </section>
           )}
 
-          {(activeTab === 'personalized' || activeTab === 'favorite-authors') &&
-            (!currentUser ? (
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center space-y-4 dark:border-white/10 dark:bg-[#1A1A1A]">
-                <Sparkles className="h-9 w-9 text-[#006EB5] dark:text-[#C9F56A] mx-auto" />
-                <h2 className="text-xl font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                  로그인 후 나만의 맞춤형 추천을 받아보세요
-                </h2>
-                <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] max-w-md mx-auto">
-                  선호 작가와 독서 이력을 바탕으로 중앙도서관이 개인 맞춤형 도서를 추천해 드립니다.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('login')}
-                  className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
-                >
-                  로그인하기
-                </button>
-              </div>
-            ) : activeTab === 'personalized' ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-                {personalizedBooks.map((book) => (
-                  <BookCard
-                    key={book.bookId}
-                    book={book}
-                    onSelect={(id) => onNavigate({ name: 'book', bookId: id })}
-                    onQuickAddLibrary={onQuickAddLibrary}
-                  />
-                ))}
-              </div>
-            ) : favoriteAuthorBooks.length === 0 ? (
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center space-y-3 dark:border-white/5 dark:bg-[#1A1A1A]">
-                <BookOpen className="h-8 w-8 text-[#64748B] dark:text-[#A7A7A7] mx-auto" />
-                <p className="text-sm text-[#64748B] dark:text-[#A7A7A7]">
-                  아직 선호 작가를 등록하지 않으셨습니다. 작가 상세 페이지에서 선호 작가를 등록해 보세요.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('authors')}
-                  className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-semibold text-white dark:bg-[#252525] dark:text-[#F5F5F5]"
-                >
-                  인기 작가 둘러보기
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-                {favoriteAuthorBooks.map((book) => (
-                  <BookCard
-                    key={book.bookId}
-                    book={book}
-                    onSelect={(id) => onNavigate({ name: 'book', bookId: id })}
-                    onQuickAddLibrary={onQuickAddLibrary}
-                  />
-                ))}
-              </div>
-            ))}
+          {(activeTab === 'personalized' || activeTab === 'favorite-authors') && (
+            <PersonalizedRecommendationsPanel
+              currentUser={currentUser}
+              mode={activeTab === 'favorite-authors' ? 'favorite-authors' : 'all'}
+              onNavigate={onNavigate}
+              onQuickAddLibrary={onQuickAddLibrary}
+              onOpenAuth={onOpenAuth}
+            />
+          )}
         </>
       )}
     </div>

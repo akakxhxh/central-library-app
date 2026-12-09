@@ -12,12 +12,14 @@ interface BookCardProps {
   book: Book;
   onSelect: (bookId: number, isbn?: string) => void;
   onQuickAddLibrary?: (book: Book) => void;
+  recommendationReason?: string;
 }
 
 export const BookCard: React.FC<BookCardProps> = ({
   book,
   onSelect,
   onQuickAddLibrary,
+  recommendationReason,
 }) => {
   const [coverSource, setCoverSource] = useState<BookCoverSource | null>(() => {
     const cached = getCachedBookCoverSync(book.isbn);
@@ -88,6 +90,11 @@ export const BookCard: React.FC<BookCardProps> = ({
           </span>
         )}
       </div>
+      {recommendationReason && (
+        <p className="mt-2 rounded-md bg-[#EAF2F8] px-2 py-1 text-[11px] font-medium text-[#183B60] line-clamp-2 dark:bg-[#232323] dark:text-[#C9F56A]">
+          {recommendationReason}
+        </p>
+      )}
     </div>
   );
 };

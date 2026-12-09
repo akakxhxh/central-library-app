@@ -14,7 +14,7 @@ import type {
   UiKdcCode,
 } from './libraryTypes.ts';
 
-const KDC_UI_META: Record<
+export const KDC_UI_META: Record<
   string,
   { uiCode: UiKdcCode; defaultName: string; color: string; description: string }
 > = {
@@ -182,7 +182,7 @@ function escapeLikePattern(term: string): string {
   return term.replace(/[\\%_]/g, '\\$&');
 }
 
-interface BookJoinedRow extends RowDataPacket {
+export interface BookJoinedRow extends RowDataPacket {
   isbn13: string;
   title: string;
   publisher: string | null;
@@ -258,7 +258,7 @@ interface AuthorPrimaryKdcRow extends RowDataPacket {
   primary_kdc: string | null;
 }
 
-async function hydrateBooksWithAuthors(rows: BookJoinedRow[]): Promise<ApiBook[]> {
+export async function hydrateBooksWithAuthors(rows: BookJoinedRow[]): Promise<ApiBook[]> {
   if (rows.length === 0) return [];
 
   const pool = getDbPool();
@@ -570,11 +570,11 @@ export async function fetchPopularBooks(
             bp.kdc_detail,
             bp.copy_count,
             COALESCE(bp.total_loans, 0) AS total_loans
-     FROM books b
-     INNER JOIN book_popularity bp ON bp.isbn13 = b.isbn13
+     FROM book_popularity bp
+     INNER JOIN books b ON b.isbn13 = bp.isbn13
      LEFT JOIN kdc_main km ON km.kdc_code = b.kdc_code
      ${whereClause}
-     ORDER BY bp.total_loans DESC, b.isbn13 ASC
+     ORDER BY bp.total_loans DESC, bp.isbn13 DESC
      LIMIT ?`,
     params
   );
@@ -691,11 +691,11 @@ export async function fetchRelatedBooksByIsbn(
               bp.kdc_detail,
               bp.copy_count,
               COALESCE(bp.total_loans, 0) AS total_loans
-       FROM books b
-       INNER JOIN book_popularity bp ON bp.isbn13 = b.isbn13
+       FROM book_popularity bp
+       INNER JOIN books b ON b.isbn13 = bp.isbn13
        LEFT JOIN kdc_main km ON km.kdc_code = b.kdc_code
        WHERE b.kdc_code = ?
-       ORDER BY bp.total_loans DESC, b.isbn13 ASC
+       ORDER BY bp.total_loans DESC, bp.isbn13 DESC
        LIMIT 7`,
       [dbKdc]
     );

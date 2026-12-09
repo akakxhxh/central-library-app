@@ -16,6 +16,11 @@ import {
 } from './server/libraryQueries.ts';
 import { resolveBookCoverByIsbn13 } from './server/bookCoverService.ts';
 import { resolveAuthorProfileImageById } from './server/authorProfileService.ts';
+import {
+  RecommendationInputError,
+  getMemberRecommendations,
+  getPublicPopularRecommendations,
+} from './server/recommendationService.ts';
 
 import {
   AuthServiceError,
@@ -305,6 +310,61 @@ async function startServer() {
       });
       res.status(200).json(saved);
     } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  // Public Popular Recommendations (non-authenticated fallback / KDC popular browse)
+  app.get('/api/recommendations/popular', async (req, res) => {
+    try {
+      const data = await getPublicPopularRecommendations({
+        kdc: readStringParam(req.query.kdc),
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.setHeader('Cache-Control', 'public, max-age=120');
+      res.status(200).json(data);
+    } catch (err) {
+      if (err instanceof RecommendationInputError) {
+        res.status(err.httpStatus).json({
+          error: {
+            category: err.category,
+            code: err.code,
+            message: err.message,
+          },
+        });
+        return;
+      }
+      sendSafeApiError(res, err);
+    }
+  });
+
+  // Authenticated Personalized Hybrid Recommendations (strictly server-verified session)
+  app.get('/api/me/recommendations', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+
+      const data = await getMemberRecommendations({
+        memberId: member.memberId,
+        memberNickname: member.nickname,
+        section: readStringParam(req.query.section),
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      if (err instanceof RecommendationInputError) {
+        res.status(err.httpStatus).json({
+          error: {
+            category: err.category,
+            code: err.code,
+            message: err.message,
+          },
+        });
+        return;
+      }
       sendAuthError(res, err);
     }
   });

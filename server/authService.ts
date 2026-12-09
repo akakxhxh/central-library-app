@@ -4,6 +4,7 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { getDbPool } from './db.ts';
 import { hydrateAuthorsByCanonicalIds } from './libraryQueries.ts';
 import type { ApiAuthor } from './libraryTypes.ts';
+import { invalidateMemberRecommendationCache } from './recommendationService.ts';
 
 export const ALLOWED_AGE_GROUPS = [
   '10대',
@@ -1054,6 +1055,7 @@ export async function saveMemberFavoriteAuthors(
 
     const favs = await fetchMemberFavoriteAuthorsInternal(memberId, conn);
     await conn.commit();
+    invalidateMemberRecommendationCache(memberId);
 
     return {
       favoriteAuthorIds: favs.ids,
@@ -1120,6 +1122,7 @@ export async function completeMemberOnboarding(
 
     const favs = await fetchMemberFavoriteAuthorsInternal(memberId, conn);
     await conn.commit();
+    invalidateMemberRecommendationCache(memberId);
 
     return {
       favoriteAuthorIds: favs.ids,

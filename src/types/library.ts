@@ -390,6 +390,7 @@ export type NoticeTab =
 
 export type MyLibraryTab =
   | 'overview'
+  | 'recommendations'
   | 'loans'
   | 'reservations'
   | 'hope'
@@ -429,3 +430,112 @@ export type AppRoute =
   | { name: 'sitemap' }
   | { name: 'legal'; doc: 'privacy' | 'terms' | 'email-policy' | 'regulations' | 'accessibility' }
   | { name: 'admin' };
+
+export type RecommendationSectionKey =
+  | 'personalized'
+  | 'favorite-authors'
+  | 'preferred-genre'
+  | 'similar-readers'
+  | 'popular';
+
+export type RecommendationColdStartMode =
+  | 'full_hybrid'
+  | 'fav_and_genre_no_sim'
+  | 'fav_only'
+  | 'history_with_sim'
+  | 'history_no_sim'
+  | 'cold_start_popular';
+
+export interface RecommendationItem {
+  book: Book;
+  recommendationScore: number;
+  factorScores: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  matchedFavoriteAuthors: string[];
+  matchedGenreName: string | null;
+  reasons: string[];
+  primaryReason: string;
+  sourceBucket:
+    | 'personalized'
+    | 'favorite_author'
+    | 'preferred_genre'
+    | 'similar_readers'
+    | 'popular';
+  isSupplementPopular: boolean;
+}
+
+export interface RecommendationSection {
+  key: RecommendationSectionKey;
+  title: string;
+  subtitle: string;
+  available: boolean;
+  emptyNotice: string | null;
+  items: RecommendationItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PublicPopularRecommendationsResult {
+  items: RecommendationItem[];
+  kdc: KdcCode | 'all';
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  algorithmNote: string;
+}
+
+export interface MemberRecommendationsResult {
+  memberNickname: string;
+  coldStartMode: RecommendationColdStartMode;
+  activeWeights: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  baseWeights: {
+    favoriteAuthor: number;
+    genre: number;
+    readingSimilarity: number;
+    popularity: number;
+  };
+  weightsNote: string;
+  profileSummary: {
+    favoriteAuthorCount: number;
+    favoriteAuthorNames: string[];
+    loanCount: number;
+    readingLogCount: number;
+    uniqueReadCount: number;
+    uncategorizedReadCount: number;
+    topGenres: {
+      kdcCode: KdcCode;
+      kdcName: string;
+      count: number;
+      share: number;
+    }[];
+    similarReaderCount: number;
+    hasSufficientReadingHistory: boolean;
+    needsOnboardingHint: boolean;
+    emptyReasonNotice: string | null;
+  };
+  sections: {
+    personalized: RecommendationSection;
+    favoriteAuthors: RecommendationSection;
+    preferredGenre: RecommendationSection;
+    similarReaders: RecommendationSection;
+    popular: RecommendationSection;
+  };
+  requestedSection: 'all' | RecommendationSectionKey;
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+

@@ -46,6 +46,7 @@ import { CommunityCard } from '../components/cards/CommunityCard';
 import { LibraryCard } from '../components/cards/LibraryCard';
 import { AuthorAvatar } from '../components/media/AuthorAvatar';
 import { BookCover } from '../components/media/BookCover';
+import { PersonalizedRecommendationsPanel } from '../components/recommendations/PersonalizedRecommendationsPanel';
 
 interface MyLibraryPageProps {
   initialTab?: MyLibraryTab;
@@ -74,6 +75,7 @@ interface MyLibraryPageProps {
 
 const TAB_ITEMS: { id: MyLibraryTab; label: string }[] = [
   { id: 'overview', label: '회원 기본정보' },
+  { id: 'recommendations', label: '맞춤형 추천' },
   { id: 'loans', label: '대출·반납 기록' },
   { id: 'reservations', label: '예약·연장 현황' },
   { id: 'hope', label: '희망도서 신청 현황' },
@@ -401,7 +403,39 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               </div>
             </div>
           </div>
+
+          <div className="rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1C1C1C]">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                <Sparkles className="h-4 w-4" />
+                <span>개인 맞춤형 도서 추천</span>
+              </div>
+              <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                {currentUser.nickname}님의 선호 작가와 독서 이력을 반영한 추천 도서를 확인해 보세요.
+              </p>
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                선호 작가의 신작·대표작, 선호 분야 도서, 유사 취향 독서 및 미열독 인기 도서를 한눈에 확인할 수 있습니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab('recommendations')}
+              className="self-start sm:self-auto rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
+            >
+              맞춤형 추천 보기 →
+            </button>
+          </div>
         </section>
+      )}
+
+      {tab === 'recommendations' && (
+        <PersonalizedRecommendationsPanel
+          currentUser={currentUser}
+          mode="all"
+          onNavigate={onNavigate}
+          onQuickAddLibrary={onQuickAddLibrary}
+          onOpenAuth={onOpenAuth}
+        />
       )}
 
       {tab === 'loans' && (
