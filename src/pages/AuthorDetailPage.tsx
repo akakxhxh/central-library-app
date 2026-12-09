@@ -145,8 +145,10 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
       (activeAuthor.primaryKdc && c.kdcCode === activeAuthor.primaryKdc)
   );
 
+  const canonicalActiveAuthorId =
+    activeAuthor.canonicalAuthorId ?? activeAuthor.authorId;
   const isFavorite =
-    currentUser?.favoriteAuthorIds.includes(activeAuthor.authorId) ?? false;
+    currentUser?.favoriteAuthorIds.includes(canonicalActiveAuthorId) ?? false;
 
   const hasBirthYear =
     activeAuthor.birthYear !== null && activeAuthor.birthYear !== undefined;

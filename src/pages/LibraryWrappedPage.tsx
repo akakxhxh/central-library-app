@@ -25,26 +25,22 @@ import { BookCover } from '../components/media/BookCover';
 
 interface LibraryWrappedPageProps {
   currentUser: MemberProfile | null;
-  demoUsers: MemberProfile[];
   books: Book[];
   authors: Author[];
   loans: LoanRecord[];
   readingLogs: ReadingLog[];
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
-  onSwitchDemoUser: (memberId: number) => void;
 }
 
 export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   currentUser,
-  demoUsers,
   books,
   authors,
   loans,
   readingLogs,
   onNavigate,
   onOpenAuth,
-  onSwitchDemoUser,
 }) => {
   const [slideIndex, setSlideIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'story' | 'grid'>('story');
@@ -200,24 +196,13 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
                 로그인하고 결산 보기
               </button>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ name: 'reading-logs' })}
-                  className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
-                >
-                  독서 기록 등록하러 가기
-                </button>
-                {demoUsers[0] && demoUsers[0].memberId !== currentUser.memberId && (
-                  <button
-                    type="button"
-                    onClick={() => onSwitchDemoUser(demoUsers[0].memberId)}
-                    className="rounded-full border border-[#DDE4EC] bg-[#EAF2F8] px-5 py-2.5 text-xs font-semibold text-[#183B60] hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
-                  >
-                    활동 데이터 보유 시연 계정({demoUsers[0].nickname})으로 체험
-                  </button>
-                )}
-              </>
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'reading-logs' })}
+                className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              >
+                독서 기록 등록하러 가기
+              </button>
             )}
           </div>
         </div>

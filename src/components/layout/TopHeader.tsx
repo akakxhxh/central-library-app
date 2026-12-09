@@ -12,7 +12,6 @@ import {
   Sparkles,
   Sun,
   User,
-  Users,
   X,
 } from 'lucide-react';
 import { BRAND_CONFIG } from '../../config/brand';
@@ -23,13 +22,12 @@ interface TopHeaderProps {
   currentRoute: AppRoute;
   searchQuery: string;
   currentUser: MemberProfile | null;
-  demoUsers: MemberProfile[];
+  authLoading?: boolean;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   onNavigate: (route: AppRoute) => void;
   onSearchChange: (q: string) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
-  onSwitchDemoUser: (memberId: number) => void;
   onLogout: () => void;
   onToggleMobileMenu: () => void;
 }
@@ -79,13 +77,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   currentRoute,
   searchQuery,
   currentUser,
-  demoUsers,
+  authLoading = false,
   theme,
   onToggleTheme,
   onNavigate,
   onSearchChange,
   onOpenAuth,
-  onSwitchDemoUser,
   onLogout,
   onToggleMobileMenu,
 }) => {
@@ -288,7 +285,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             사이트맵
           </button>
 
-          {!currentUser ? (
+          {authLoading ? (
+            <div className="h-9 w-28 animate-pulse rounded-full bg-[#EAF2F8] dark:bg-[#1F1F1F]" />
+          ) : !currentUser ? (
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
@@ -327,7 +326,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       {currentUser.nickname}
                     </p>
                     <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] truncate">
-                      {currentUser.ageGroup} · {currentUser.loginId}
+                      {currentUser.ageGroup} · {currentUser.email}
                     </p>
                   </div>
 
@@ -375,33 +374,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     <Sparkles className="h-4 w-4" />
                     <span>연말 독서 결산 (Library Wrapped)</span>
                   </button>
-
-                  <div className="my-1 border-t border-[#DDE4EC] dark:border-white/10 pt-1">
-                    <p className="px-3 py-1 text-[11px] font-medium text-[#64748B] dark:text-[#A7A7A7]">
-                      시연용 계정 전환
-                    </p>
-                    {demoUsers.map((u) => (
-                      <button
-                        key={u.memberId}
-                        type="button"
-                        onClick={() => {
-                          onSwitchDemoUser(u.memberId);
-                          setMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between rounded-md px-3 py-1.5 text-xs hover:bg-[#EAF2F8] dark:hover:bg-white/10 ${
-                          u.memberId === currentUser.memberId
-                            ? 'text-[#006EB5] font-bold dark:text-[#C9F56A]'
-                            : 'text-[#212529] dark:text-[#F5F5F5]'
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <Users className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{u.nickname}</span>
-                        </span>
-                        {u.memberId === currentUser.memberId && <span>현재</span>}
-                      </button>
-                    ))}
-                  </div>
 
                   <div className="mt-1 border-t border-[#DDE4EC] dark:border-white/10 pt-1">
                     <button

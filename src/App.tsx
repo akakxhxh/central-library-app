@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  DEMO_USERS,
   MOCK_AUTHORS,
   MOCK_BOOKS,
   MOCK_COMMENTS,
@@ -12,6 +11,15 @@ import {
   MOCK_READING_LOGS,
   MOCK_RESERVATIONS,
 } from './data/mockData';
+import {
+  completeMyOnboardingApi,
+  fetchCurrentAuthMemberApi,
+  getFriendlyApiErrorMessage,
+  loginAuthMemberApi,
+  logoutAuthMemberApi,
+  registerAuthMemberApi,
+  saveMyFavoriteAuthorsApi,
+} from './services/libraryService';
 import {
   AgeGroup,
   AppRoute,
@@ -25,8 +33,10 @@ import {
   MemberProfile,
   PostComment,
   ReadingLog,
+  RegisterAgeGroup,
 } from './types/library';
 import { AuthModal } from './components/auth/AuthModal';
+import { FavoriteAuthorsOnboardingModal } from './components/auth/FavoriteAuthorsOnboardingModal';
 import { Breadcrumbs } from './components/layout/Breadcrumbs';
 import { LeftSidebar } from './components/layout/LeftSidebar';
 import { LibraryFooter } from './components/layout/LibraryFooter';
@@ -83,8 +93,8 @@ export default function App() {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  const [demoUsers, setDemoUsers] = useState<MemberProfile[]>(DEMO_USERS);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUser, setCurrentUser] = useState<MemberProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const [authors, setAuthors] = useState<Author[]>(MOCK_AUTHORS);
   const [books, setBooks] = useState<Book[]>(MOCK_BOOKS);
@@ -107,8 +117,41 @@ export default function App() {
   const [bookToAddLibrary, setBookToAddLibrary] = useState<Book | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const currentUser =
-    demoUsers.find((u) => u.memberId === currentUserId) ?? null;
+  const mergeAuthorsIntoCatalog = (incoming: Author[] | undefined) => {
+    if (!incoming || incoming.length === 0) return;
+    setAuthors((prev) => {
+      const next = [...prev];
+      for (const item of incoming) {
+        const idx = next.findIndex((a) => a.authorId === item.authorId);
+        if (idx === -1) next.push(item);
+        else next[idx] = { ...next[idx], ...item };
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setAuthLoading(true);
+    fetchCurrentAuthMemberApi(controller.signal)
+      .then((member) => {
+        setCurrentUser(member);
+        if (member?.favoriteAuthors) {
+          mergeAuthorsIntoCatalog(member.favoriteAuthors);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCurrentUser(null);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setAuthLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   const notify = (msg: string) => {
     setToastMessage(msg);
@@ -161,45 +204,95 @@ export default function App() {
     });
   };
 
-  const handleSelectDemoLogin = (memberId: number) => {
-    setCurrentUserId(memberId);
+  const handleLogin = async (payload: {
+    email: string;
+    password: string;
+    rememberMe: boolean;
+  }) => {
+    const member = await loginAuthMemberApi(payload);
+    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
+    setCurrentUser(member);
+    mergeAuthorsIntoCatalog(member.favoriteAuthors);
     setAuthModalMode(null);
-    const user = demoUsers.find((u) => u.memberId === memberId);
-    if (user) notify(`${user.nickname} 계정으로 로그인했습니다.`);
+    notify(`${member.nickname}님, 환영합니다.`);
   };
 
-  const handleCompleteSignup = (payload: {
-    loginId: string;
+  const handleRegister = async (payload: {
+    email: string;
+    password: string;
+    passwordConfirm: string;
     nickname: string;
-    ageGroup: AgeGroup;
-    favoriteAuthorIds: number[];
+    ageGroup: RegisterAgeGroup;
   }) => {
-    const newId = Math.max(...demoUsers.map((u) => u.memberId)) + 1;
-    const newMember: MemberProfile = {
-      memberId: newId,
-      loginId: payload.loginId,
-      nickname: payload.nickname,
-      email: `${payload.loginId}@central-library.demo`,
-      ageGroup: payload.ageGroup,
-      favoriteAuthorIds: payload.favoriteAuthorIds,
-      wishlistBookIds: [],
-      joinedCommunityIds: [],
-      savedLibraryIds: [],
-      appliedProgramIds: [],
-      joinedAt: '2026-12-06',
-    };
-    setDemoUsers((prev) => [...prev, newMember]);
-    setCurrentUserId(newId);
+    const member = await registerAuthMemberApi(payload);
+    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
+    setCurrentUser(member);
     setAuthModalMode(null);
-    navigate({ name: 'home' });
+    notify(`${member.nickname}님, 회원가입이 완료되었습니다!`);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logoutAuthMemberApi();
+    } catch {
+      // Clear client state even if session already expired
+    }
+    setCurrentUser(null);
+    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
+    notify('로그아웃되었습니다.');
+  };
+
+  const handleCompleteOnboarding = async (authorIds: number[]) => {
+    const saved = await saveMyFavoriteAuthorsApi(authorIds, {
+      completeOnboarding: true,
+    });
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            favoriteAuthorIds: saved.favoriteAuthorIds,
+            favoriteAuthors: saved.favoriteAuthors,
+            onboardingCompleted: saved.onboardingCompleted,
+          }
+        : prev
+    );
+    mergeAuthorsIntoCatalog(saved.favoriteAuthors);
     notify(
-      `${newMember.nickname}님, 중앙도서관 회원이 되신 것을 환영합니다!`
+      saved.favoriteAuthorIds.length > 0
+        ? `선호 작가 ${saved.favoriteAuthorIds.length}명이 저장되었습니다.`
+        : '선호 작가 설정을 완료했습니다.'
     );
   };
 
-  const handleLogout = () => {
-    setCurrentUserId(null);
-    notify('로그아웃되었습니다.');
+  const handleSkipOnboarding = async () => {
+    const saved = await completeMyOnboardingApi({ skip: true });
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            favoriteAuthorIds: saved.favoriteAuthorIds,
+            favoriteAuthors: saved.favoriteAuthors,
+            onboardingCompleted: saved.onboardingCompleted,
+          }
+        : prev
+    );
+    notify('선호 작가 선택을 건너뛰었습니다.');
+  };
+
+  const handleUpdateFavoriteAuthors = async (authorIds: number[]) => {
+    const saved = await saveMyFavoriteAuthorsApi(authorIds);
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            favoriteAuthorIds: saved.favoriteAuthorIds,
+            favoriteAuthors: saved.favoriteAuthors,
+            onboardingCompleted: saved.onboardingCompleted,
+          }
+        : prev
+    );
+    mergeAuthorsIntoCatalog(saved.favoriteAuthors);
+    notify('선호 작가가 저장되었습니다.');
   };
 
   const handleQuickAddLibrary = (book: Book) => {
@@ -256,17 +349,15 @@ export default function App() {
       return;
     }
     const alreadySaved = currentUser.savedLibraryIds.includes(libraryId);
-    setDemoUsers((prev) =>
-      prev.map((u) =>
-        u.memberId === currentUser.memberId
-          ? {
-              ...u,
-              savedLibraryIds: alreadySaved
-                ? u.savedLibraryIds.filter((id) => id !== libraryId)
-                : [...u.savedLibraryIds, libraryId],
-            }
-          : u
-      )
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            savedLibraryIds: alreadySaved
+              ? prev.savedLibraryIds.filter((id) => id !== libraryId)
+              : [...prev.savedLibraryIds, libraryId],
+          }
+        : prev
     );
     setLibraries((prev) =>
       prev.map((l) =>
@@ -287,33 +378,37 @@ export default function App() {
       setAuthModalMode('login');
       return;
     }
-    const isFav = currentUser.favoriteAuthorIds.includes(authorId);
-    setDemoUsers((prev) =>
-      prev.map((u) =>
-        u.memberId === currentUser.memberId
-          ? {
-              ...u,
-              favoriteAuthorIds: isFav
-                ? u.favoriteAuthorIds.filter((id) => id !== authorId)
-                : [...u.favoriteAuthorIds, authorId],
-            }
-          : u
-      )
-    );
-    setAuthors((prev) =>
-      prev.map((a) =>
-        a.authorId === authorId
-          ? {
-              ...a,
-              followerCount: Math.max(
-                0,
-                (a.followerCount ?? 0) + (isFav ? -1 : 1)
-              ),
-            }
-          : a
-      )
-    );
-    notify(isFav ? '선호 작가에서 해제했습니다.' : '선호 작가로 등록했습니다.');
+    const matchedAuthor = authors.find((a) => a.authorId === authorId);
+    const canonicalId = matchedAuthor?.canonicalAuthorId ?? authorId;
+    const isFav = currentUser.favoriteAuthorIds.includes(canonicalId);
+
+    if (!isFav && currentUser.favoriteAuthorIds.length >= 3) {
+      notify('선호 작가는 최대 3명까지 등록할 수 있습니다.');
+      return;
+    }
+
+    const nextIds = isFav
+      ? currentUser.favoriteAuthorIds.filter((id) => id !== canonicalId)
+      : [...currentUser.favoriteAuthorIds, canonicalId];
+
+    void saveMyFavoriteAuthorsApi(nextIds)
+      .then((saved) => {
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                favoriteAuthorIds: saved.favoriteAuthorIds,
+                favoriteAuthors: saved.favoriteAuthors,
+                onboardingCompleted: saved.onboardingCompleted,
+              }
+            : prev
+        );
+        mergeAuthorsIntoCatalog(saved.favoriteAuthors);
+        notify(isFav ? '선호 작가에서 해제했습니다.' : '선호 작가로 등록했습니다.');
+      })
+      .catch((err) => {
+        notify(getFriendlyApiErrorMessage(err));
+      });
   };
 
   const handleToggleWishlist = (bookId: number) => {
@@ -322,17 +417,15 @@ export default function App() {
       return;
     }
     const exists = currentUser.wishlistBookIds.includes(bookId);
-    setDemoUsers((prev) =>
-      prev.map((u) =>
-        u.memberId === currentUser.memberId
-          ? {
-              ...u,
-              wishlistBookIds: exists
-                ? u.wishlistBookIds.filter((id) => id !== bookId)
-                : [...u.wishlistBookIds, bookId],
-            }
-          : u
-      )
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            wishlistBookIds: exists
+              ? prev.wishlistBookIds.filter((id) => id !== bookId)
+              : [...prev.wishlistBookIds, bookId],
+          }
+        : prev
     );
     notify(exists ? '관심 도서에서 해제했습니다.' : '관심 도서에 담았습니다.');
   };
@@ -387,17 +480,15 @@ export default function App() {
       return;
     }
     const applied = currentUser.appliedProgramIds.includes(programId);
-    setDemoUsers((prev) =>
-      prev.map((u) =>
-        u.memberId === currentUser.memberId
-          ? {
-              ...u,
-              appliedProgramIds: applied
-                ? u.appliedProgramIds.filter((id) => id !== programId)
-                : [...u.appliedProgramIds, programId],
-            }
-          : u
-      )
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            appliedProgramIds: applied
+              ? prev.appliedProgramIds.filter((id) => id !== programId)
+              : [...prev.appliedProgramIds, programId],
+          }
+        : prev
     );
     notify(
       applied
@@ -412,17 +503,15 @@ export default function App() {
       return;
     }
     const joined = currentUser.joinedCommunityIds.includes(communityId);
-    setDemoUsers((prev) =>
-      prev.map((u) =>
-        u.memberId === currentUser.memberId
-          ? {
-              ...u,
-              joinedCommunityIds: joined
-                ? u.joinedCommunityIds.filter((id) => id !== communityId)
-                : [...u.joinedCommunityIds, communityId],
-            }
-          : u
-      )
+    setCurrentUser((prev) =>
+      prev
+        ? {
+            ...prev,
+            joinedCommunityIds: joined
+              ? prev.joinedCommunityIds.filter((id) => id !== communityId)
+              : [...prev.joinedCommunityIds, communityId],
+          }
+        : prev
     );
     setCommunities((prev) =>
       prev.map((c) =>
@@ -737,15 +826,12 @@ export default function App() {
             onToggleApplyProgram={handleToggleApplyProgram}
             onUpdateProfile={(nickname, ageGroup) => {
               if (!currentUser) return;
-              setDemoUsers((prev) =>
-                prev.map((u) =>
-                  u.memberId === currentUser.memberId
-                    ? { ...u, nickname, ageGroup }
-                    : u
-                )
+              setCurrentUser((prev) =>
+                prev ? { ...prev, nickname, ageGroup } : prev
               );
               notify('회원 정보가 업데이트되었습니다.');
             }}
+            onUpdateFavoriteAuthors={handleUpdateFavoriteAuthors}
             onOpenCreateLibrary={() => setCreateLibraryOpen(true)}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
           />
@@ -776,14 +862,12 @@ export default function App() {
         return (
           <LibraryWrappedPage
             currentUser={currentUser}
-            demoUsers={demoUsers}
             books={books}
             authors={authors}
             loans={loans}
             readingLogs={readingLogs}
             onNavigate={navigate}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
-            onSwitchDemoUser={(memberId) => setCurrentUserId(memberId)}
           />
         );
       case 'sitemap':
@@ -810,14 +894,13 @@ export default function App() {
         currentRoute={route}
         searchQuery={searchQuery}
         currentUser={currentUser}
-        demoUsers={demoUsers}
+        authLoading={authLoading}
         theme={theme}
         onToggleTheme={handleToggleTheme}
         onNavigate={navigate}
         onSearchChange={setSearchQuery}
         onOpenAuth={(mode) => setAuthModalMode(mode)}
-        onSwitchDemoUser={handleSelectDemoLogin}
-        onLogout={handleLogout}
+        onLogout={() => void handleLogout()}
         onToggleMobileMenu={() => setMobileMenuOpen(true)}
       />
 
@@ -849,11 +932,18 @@ export default function App() {
       {authModalMode && (
         <AuthModal
           initialMode={authModalMode}
-          authors={authors}
-          demoUsers={demoUsers}
           onClose={() => setAuthModalMode(null)}
-          onSelectDemoLogin={handleSelectDemoLogin}
-          onCompleteSignup={handleCompleteSignup}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+        />
+      )}
+
+      {currentUser && currentUser.onboardingCompleted === false && (
+        <FavoriteAuthorsOnboardingModal
+          currentUser={currentUser}
+          onComplete={handleCompleteOnboarding}
+          onSkip={handleSkipOnboarding}
+          onLogout={handleLogout}
         />
       )}
 

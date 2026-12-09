@@ -884,6 +884,35 @@ async function hydratePagedCanonicalAuthors(
   });
 }
 
+export async function hydrateAuthorsByCanonicalIds(
+  canonicalIds: number[]
+): Promise<ApiAuthor[]> {
+  const uniqueIds = Array.from(
+    new Set(canonicalIds.filter((id) => Number.isInteger(id) && id > 0))
+  );
+  if (uniqueIds.length === 0) return [];
+
+  const pool = getDbPool();
+  const placeholders = uniqueIds.map(() => '?').join(', ');
+  const [rows] = await pool.query<AuthorCacheRow[]>(
+    `SELECT a.author_id AS canonical_author_id,
+            COALESCE(c.canonical_author_name, a.author_name) AS canonical_author_name,
+            COALESCE(c.book_count, 0) AS book_count,
+            COALESCE(c.total_loans, 0) AS total_loans
+     FROM authors a
+     LEFT JOIN author_statistics_cache c
+       ON c.canonical_author_id = a.author_id
+     WHERE a.author_id IN (${placeholders})`,
+    uniqueIds
+  );
+
+  const hydrated = await hydratePagedCanonicalAuthors(rows);
+  const byId = new Map(hydrated.map((item) => [item.authorId, item]));
+  return uniqueIds
+    .map((id) => byId.get(id))
+    .filter((item): item is ApiAuthor => Boolean(item));
+}
+
 export async function searchAuthors(params: {
   q?: string;
   sort?: string;

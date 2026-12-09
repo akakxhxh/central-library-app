@@ -209,15 +209,30 @@ export interface ReadingLog {
   createdAt: string;
 }
 
-export type AgeGroup = '10대' | '20대' | '30대' | '40대' | '50대 이상';
+export const REGISTER_AGE_GROUPS = [
+  '10대',
+  '20대',
+  '30대',
+  '40대',
+  '50대',
+  '60대 이상',
+] as const;
+
+export type RegisterAgeGroup = (typeof REGISTER_AGE_GROUPS)[number];
+
+export type AgeGroup = RegisterAgeGroup | '50대 이상';
 
 export interface MemberProfile {
   memberId: number;
-  loginId: string;
+  loginId?: string;
   nickname: string;
   email: string;
   ageGroup: AgeGroup;
+  accountStatus?: 'active' | 'disabled';
+  onboardingCompleted?: boolean;
+  lastLoginAt?: string | null;
   favoriteAuthorIds: number[];
+  favoriteAuthors?: Author[];
   wishlistBookIds: number[];
   joinedCommunityIds: number[];
   savedLibraryIds: number[];

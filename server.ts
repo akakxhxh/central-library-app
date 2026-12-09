@@ -17,6 +17,25 @@ import {
 import { resolveBookCoverByIsbn13 } from './server/bookCoverService.ts';
 import { resolveAuthorProfileImageById } from './server/authorProfileService.ts';
 
+import {
+  AuthServiceError,
+  SESSION_COOKIE_NAME,
+  assertNoMemberImpersonation,
+  authenticateSessionFromRequest,
+  checkRateLimit,
+  clearSessionCookie,
+  completeMemberOnboarding,
+  getClientIpKey,
+  loginMemberAccount,
+  parseCookies,
+  registerMemberAccount,
+  requireAuthenticatedMember,
+  revokeSessionFromRequest,
+  saveMemberFavoriteAuthors,
+  setSessionCookie,
+  verifyCsrfProtection,
+} from './server/authService.ts';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -48,10 +67,57 @@ function sendSafeApiError(res: Response, err: unknown) {
   res.status(status).json({ error: classified });
 }
 
+function sendAuthError(res: Response, err: unknown) {
+  if (err instanceof AuthServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendSafeApiError(res, err);
+}
+
+function assertPlainJsonBody(req: express.Request): Record<string, unknown> {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    throw new AuthServiceError(
+      400,
+      'INVALID_JSON_BODY',
+      '요청 본문 형식이 올바르지 않습니다.',
+      '입력값 오류'
+    );
+  }
+  return req.body as Record<string, unknown>;
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json());
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '32kb' }));
+  app.use(
+    (
+      err: unknown,
+      _req: express.Request,
+      res: Response,
+      next: express.NextFunction
+    ) => {
+      if (err && typeof err === 'object' && 'type' in err && err.type === 'entity.parse.failed') {
+        res.status(400).json({
+          error: {
+            category: '입력값 오류',
+            code: 'INVALID_JSON',
+            message: '올바른 JSON 요청 형식이 아닙니다.',
+          },
+        });
+        return;
+      }
+      next(err);
+    }
+  );
 
   // Development-only TiDB Cloud database connection diagnostic endpoint
   if (!isProduction) {
@@ -71,6 +137,177 @@ async function startServer() {
       }
     });
   }
+
+  // Real Member Authentication & Session Routes (TiDB Cloud reading_wrapped)
+  app.post('/api/auth/register', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      verifyCsrfProtection(req);
+      const ipKey = getClientIpKey(req);
+      const limitCheck = checkRateLimit(`register:ip:${ipKey}`, 12, 15 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '잠시 후 다시 회원가입을 시도해 주세요.',
+          },
+        });
+        return;
+      }
+
+      const body = assertPlainJsonBody(req);
+      const result = await registerMemberAccount({
+        email: body.email,
+        password: body.password,
+        passwordConfirm: body.passwordConfirm,
+        nickname: body.nickname,
+        ageGroup: body.ageGroup,
+      });
+
+      setSessionCookie(req, res, result.rawSessionToken, true);
+      res.status(201).json({ member: result.member });
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.post('/api/auth/login', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      verifyCsrfProtection(req);
+      const body = assertPlainJsonBody(req);
+      const ipKey = getClientIpKey(req);
+      const ipLimit = checkRateLimit(`login:ip:${ipKey}`, 20, 15 * 60 * 1000);
+      if (!ipLimit.allowed) {
+        res.setHeader('Retry-After', String(ipLimit.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+
+      const emailHint =
+        typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 254) : '';
+      if (emailHint) {
+        const pairLimit = checkRateLimit(
+          `login:pair:${ipKey}:${emailHint}`,
+          10,
+          15 * 60 * 1000
+        );
+        if (!pairLimit.allowed) {
+          res.setHeader('Retry-After', String(pairLimit.retryAfterSec));
+          res.status(429).json({
+            error: {
+              category: '요청 제한',
+              code: 'RATE_LIMITED',
+              message: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+            },
+          });
+          return;
+        }
+      }
+
+      const result = await loginMemberAccount({
+        email: body.email,
+        password: body.password,
+        rememberMe: body.rememberMe,
+      });
+
+      setSessionCookie(req, res, result.rawSessionToken, result.rememberMe);
+      res.status(200).json({ member: result.member });
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.post('/api/auth/logout', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      verifyCsrfProtection(req);
+      await revokeSessionFromRequest(req);
+      clearSessionCookie(req, res);
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.get('/api/auth/me', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const member = await authenticateSessionFromRequest(req);
+      if (!member) {
+        if (parseCookies(req)[SESSION_COOKIE_NAME]) {
+          clearSessionCookie(req, res);
+        }
+        res.status(401).json({
+          error: {
+            category: '인증 필요',
+            code: 'UNAUTHORIZED',
+            message: '로그인이 필요하거나 세션이 만료되었습니다.',
+          },
+        });
+        return;
+      }
+      res.status(200).json({ member });
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.get('/api/me/favorite-authors', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      res.status(200).json({
+        favoriteAuthorIds: member.favoriteAuthorIds,
+        favoriteAuthors: member.favoriteAuthors,
+        onboardingCompleted: member.onboardingCompleted,
+      });
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.put('/api/me/favorite-authors', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const saved = await saveMemberFavoriteAuthors(member.memberId, body.authorIds, {
+        completeOnboarding: body.completeOnboarding === true,
+      });
+      res.status(200).json(saved);
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
+
+  app.post('/api/me/onboarding/complete', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const body = assertPlainJsonBody(req);
+      const saved = await completeMemberOnboarding(member.memberId, {
+        skip: body.skip === true,
+        authorIds: body.authorIds,
+      });
+      res.status(200).json(saved);
+    } catch (err) {
+      sendAuthError(res, err);
+    }
+  });
 
   // KDC 10 main classifications with real collection and loan aggregates
   app.get('/api/kdc', async (_req, res) => {

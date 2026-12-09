@@ -1,4 +1,5 @@
 import {
+  AgeGroup,
   Author,
   AuthorIdentityStatus,
   AuthorVariantLink,
@@ -6,6 +7,8 @@ import {
   BookAuthorLink,
   KdcCategory,
   KdcCode,
+  MemberProfile,
+  RegisterAgeGroup,
 } from '../types/library';
 
 export type BookCoverSource = 'yes24' | 'google_books' | 'fallback';
@@ -913,5 +916,233 @@ export async function fetchAuthorProfileImage(
 
   clientAuthorImageInFlight.set(authorId, task);
   return task;
+}
+
+export interface ApiAuthMemberDto {
+  memberId: number;
+  email: string;
+  nickname: string;
+  ageGroup: AgeGroup;
+  accountStatus: 'active' | 'disabled';
+  onboardingCompleted: boolean;
+  createdAt: string;
+  lastLoginAt: string | null;
+  favoriteAuthorIds: number[];
+  favoriteAuthors: ApiAuthorDto[];
+}
+
+export function mapAuthMemberToProfile(dto: ApiAuthMemberDto): MemberProfile {
+  return {
+    memberId: dto.memberId,
+    loginId: dto.email,
+    nickname: dto.nickname,
+    email: dto.email,
+    ageGroup: dto.ageGroup,
+    accountStatus: dto.accountStatus,
+    onboardingCompleted: dto.onboardingCompleted,
+    lastLoginAt: dto.lastLoginAt,
+    favoriteAuthorIds: dto.favoriteAuthorIds,
+    favoriteAuthors: dto.favoriteAuthors.map(mapApiAuthorToAuthor),
+    wishlistBookIds: [],
+    joinedCommunityIds: [],
+    savedLibraryIds: [],
+    appliedProgramIds: [],
+    joinedAt: dto.createdAt.slice(0, 10),
+  };
+}
+
+async function parseErrorResponse(res: Response, fallbackMsg: string): Promise<LibraryApiError> {
+  let message = fallbackMsg;
+  let category: string | undefined;
+  try {
+    const payload = (await res.json()) as {
+      error?: { message?: string; category?: string };
+    };
+    if (payload?.error?.message) {
+      message = payload.error.message;
+    }
+    if (payload?.error?.category) {
+      category = payload.error.category;
+    }
+  } catch {
+    // ignore parse failure
+  }
+  return new LibraryApiError(message, res.status, category);
+}
+
+export async function fetchCurrentAuthMemberApi(
+  signal?: AbortSignal
+): Promise<MemberProfile | null> {
+  const res = await fetch('/api/auth/me', {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (res.status === 401) {
+    return null;
+  }
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '로그인 세션 확인에 실패했습니다.');
+  }
+  const data = (await res.json()) as { member: ApiAuthMemberDto };
+  return mapAuthMemberToProfile(data.member);
+}
+
+export async function registerAuthMemberApi(payload: {
+  email: string;
+  password: string;
+  passwordConfirm: string;
+  nickname: string;
+  ageGroup: RegisterAgeGroup;
+}): Promise<MemberProfile> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '회원가입 처리 중 오류가 발생했습니다.');
+  }
+  const data = (await res.json()) as { member: ApiAuthMemberDto };
+  return mapAuthMemberToProfile(data.member);
+}
+
+export async function loginAuthMemberApi(payload: {
+  email: string;
+  password: string;
+  rememberMe: boolean;
+}): Promise<MemberProfile> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '이메일 또는 비밀번호가 올바르지 않습니다.');
+  }
+  const data = (await res.json()) as { member: ApiAuthMemberDto };
+  return mapAuthMemberToProfile(data.member);
+}
+
+export async function logoutAuthMemberApi(): Promise<void> {
+  const res = await fetch('/api/auth/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '로그아웃 처리 중 오류가 발생했습니다.');
+  }
+}
+
+export async function fetchMyFavoriteAuthorsApi(signal?: AbortSignal): Promise<{
+  favoriteAuthorIds: number[];
+  favoriteAuthors: Author[];
+  onboardingCompleted: boolean;
+}> {
+  const res = await fetch('/api/me/favorite-authors', {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '선호 작가 정보를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    favoriteAuthorIds: number[];
+    favoriteAuthors: ApiAuthorDto[];
+    onboardingCompleted: boolean;
+  };
+  return {
+    favoriteAuthorIds: data.favoriteAuthorIds,
+    favoriteAuthors: data.favoriteAuthors.map(mapApiAuthorToAuthor),
+    onboardingCompleted: Boolean(data.onboardingCompleted),
+  };
+}
+
+export async function saveMyFavoriteAuthorsApi(
+  authorIds: number[],
+  options?: { completeOnboarding?: boolean }
+): Promise<{
+  favoriteAuthorIds: number[];
+  favoriteAuthors: Author[];
+  onboardingCompleted: boolean;
+}> {
+  const res = await fetch('/api/me/favorite-authors', {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      authorIds,
+      completeOnboarding: Boolean(options?.completeOnboarding),
+    }),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '선호 작가 저장에 실패했습니다.');
+  }
+  const data = (await res.json()) as {
+    favoriteAuthorIds: number[];
+    favoriteAuthors: ApiAuthorDto[];
+    onboardingCompleted: boolean;
+  };
+  return {
+    favoriteAuthorIds: data.favoriteAuthorIds,
+    favoriteAuthors: data.favoriteAuthors.map(mapApiAuthorToAuthor),
+    onboardingCompleted: Boolean(data.onboardingCompleted),
+  };
+}
+
+export async function completeMyOnboardingApi(options: {
+  skip?: boolean;
+  authorIds?: number[];
+}): Promise<{
+  favoriteAuthorIds: number[];
+  favoriteAuthors: Author[];
+  onboardingCompleted: boolean;
+}> {
+  const res = await fetch('/api/me/onboarding/complete', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(options),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '선호 작가 온보딩 처리에 실패했습니다.');
+  }
+  const data = (await res.json()) as {
+    favoriteAuthorIds: number[];
+    favoriteAuthors: ApiAuthorDto[];
+    onboardingCompleted: boolean;
+  };
+  return {
+    favoriteAuthorIds: data.favoriteAuthorIds,
+    favoriteAuthors: data.favoriteAuthors.map(mapApiAuthorToAuthor),
+    onboardingCompleted: Boolean(data.onboardingCompleted),
+  };
 }
 

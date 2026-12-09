@@ -8,14 +8,21 @@ import {
   Clock,
   Heart,
   Info,
+  Loader2,
   MessageSquare,
   Plus,
+  Search,
   Settings,
   Sparkles,
   User,
   Users,
+  X,
 } from 'lucide-react';
 import { MOCK_PROGRAMS } from '../data/mockData';
+import {
+  fetchAuthorsApi,
+  getFriendlyApiErrorMessage,
+} from '../services/libraryService';
 import {
   AgeGroup,
   AppRoute,
@@ -30,12 +37,14 @@ import {
   MemberProfile,
   MyLibraryTab,
   PostComment,
+  REGISTER_AGE_GROUPS,
   ReadingLog,
 } from '../types/library';
 import { AuthorCard } from '../components/cards/AuthorCard';
 import { BookCard } from '../components/cards/BookCard';
 import { CommunityCard } from '../components/cards/CommunityCard';
 import { LibraryCard } from '../components/cards/LibraryCard';
+import { AuthorAvatar } from '../components/media/AuthorAvatar';
 import { BookCover } from '../components/media/BookCover';
 
 interface MyLibraryPageProps {
@@ -58,6 +67,7 @@ interface MyLibraryPageProps {
   onToggleWishlist: (bookId: number) => void;
   onToggleApplyProgram: (programId: number) => void;
   onUpdateProfile: (nickname: string, ageGroup: AgeGroup) => void;
+  onUpdateFavoriteAuthors: (authorIds: number[]) => Promise<void>;
   onOpenCreateLibrary: () => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
 }
@@ -98,6 +108,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   onToggleWishlist,
   onToggleApplyProgram,
   onUpdateProfile,
+  onUpdateFavoriteAuthors,
   onOpenCreateLibrary,
   onOpenAuth,
 }) => {
@@ -105,6 +116,17 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const [editNick, setEditNick] = useState(currentUser?.nickname ?? '');
   const [editAge, setEditAge] = useState<AgeGroup>(currentUser?.ageGroup ?? '20대');
   const [savedToast, setSavedToast] = useState(false);
+
+  // Favorite authors inline DB editor state
+  const [editingAuthors, setEditingAuthors] = useState(false);
+  const [authorQuery, setAuthorQuery] = useState('');
+  const [debouncedAuthorQuery, setDebouncedAuthorQuery] = useState('');
+  const [authorCandidates, setAuthorCandidates] = useState<Author[]>([]);
+  const [loadingCandidates, setLoadingCandidates] = useState(false);
+  const [candidatesError, setCandidatesError] = useState<string | null>(null);
+  const [draftFavAuthors, setDraftFavAuthors] = useState<Author[]>([]);
+  const [savingFavAuthors, setSavingFavAuthors] = useState(false);
+  const [favAuthorsError, setFavAuthorsError] = useState<string | null>(null);
 
   useEffect(() => {
     setTab(initialTab);
@@ -117,6 +139,41 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
     }
   }, [currentUser]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedAuthorQuery(authorQuery.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [authorQuery]);
+
+  useEffect(() => {
+    if (!editingAuthors || tab !== 'authors') return;
+    const controller = new AbortController();
+    setLoadingCandidates(true);
+    setCandidatesError(null);
+
+    fetchAuthorsApi(
+      {
+        q: debouncedAuthorQuery || undefined,
+        sort: 'loans',
+        page: 1,
+        limit: 12,
+      },
+      controller.signal
+    )
+      .then((res) => setAuthorCandidates(res.items))
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setCandidatesError(getFriendlyApiErrorMessage(err));
+        setAuthorCandidates([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingCandidates(false);
+      });
+
+    return () => controller.abort();
+  }, [editingAuthors, tab, debouncedAuthorQuery]);
+
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center space-y-5">
@@ -127,7 +184,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           나의 도서관은 로그인 후 이용할 수 있습니다
         </h1>
         <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
-          도서 대출·반납, 예약·연장, 희망도서 신청 내역, 개인 라이브러리와 독서 기록을 한눈에 관리하려면 시연 계정으로 로그인하거나 회원가입을 진행해주세요.
+          선호 작가 관리, 도서 대출·예약, 개인 라이브러리와 독서 기록을 이용하려면 중앙도서관 계정으로 로그인하거나 회원가입을 진행해 주세요.
         </p>
         <div className="flex justify-center gap-3">
           <button
@@ -160,9 +217,12 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const myWishlistBooks = currentUser.wishlistBookIds
     .map((id) => books.find((b) => b.bookId === id))
     .filter((b): b is Book => Boolean(b));
-  const myFavAuthors = authors.filter((a) =>
-    currentUser.favoriteAuthorIds.includes(a.authorId)
-  );
+  const myFavAuthors =
+    currentUser.favoriteAuthors && currentUser.favoriteAuthors.length > 0
+      ? currentUser.favoriteAuthors
+      : authors.filter((a) =>
+          currentUser.favoriteAuthorIds.includes(a.canonicalAuthorId ?? a.authorId)
+        );
   const myLibraries = libraries.filter(
     (l) => l.ownerMemberId === currentUser.memberId
   );
@@ -198,7 +258,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               {currentUser.nickname}님의 나의 도서관
             </h1>
             <p className="mt-1 text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
-              아이디: {currentUser.loginId} · {currentUser.ageGroup} · 가입일{' '}
+              {currentUser.email} · {currentUser.ageGroup} · 가입일{' '}
               {currentUser.joinedAt}
             </p>
           </div>
@@ -321,21 +381,21 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                   </p>
                 </div>
                 <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">로그인 아이디</p>
-                  <p className="mt-1 font-mono-num font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                    {currentUser.loginId}
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">연령대</p>
+                  <p className="mt-1 font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.ageGroup}
                   </p>
                 </div>
                 <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">이메일 (시연)</p>
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">이메일</p>
                   <p className="mt-1 truncate font-mono-num text-[#183B60] dark:text-[#F5F5F5]">
                     {currentUser.email}
                   </p>
                 </div>
                 <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">대출 가능 한도</p>
+                  <p className="text-[#64748B] dark:text-[#A7A7A7]">선호 작가</p>
                   <p className="mt-1 font-mono-num font-bold text-[#006EB5] dark:text-[#C9F56A]">
-                    7권 / 14일 (1회 7일 연장)
+                    {currentUser.favoriteAuthorIds.length} / 3명
                   </p>
                 </div>
               </div>
@@ -594,25 +654,233 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       )}
 
       {tab === 'authors' && (
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-            선호 작가 ({myFavAuthors.length}명)
-          </h2>
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                선호 작가 ({myFavAuthors.length} / 3명)
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                대표 전거 기준으로 최대 3명의 선호 작가를 등록하고 수정할 수 있습니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!editingAuthors) {
+                  setDraftFavAuthors(myFavAuthors);
+                  setFavAuthorsError(null);
+                  setEditingAuthors(true);
+                } else {
+                  setEditingAuthors(false);
+                }
+              }}
+              className="rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              {editingAuthors ? '편집 닫기' : '선호 작가 변경'}
+            </button>
+          </div>
+
+          {editingAuthors && (
+            <div className="rounded-xl border border-[#DDE4EC] bg-white p-5 space-y-4 shadow-xs dark:border-white/10 dark:bg-[#1A1A1A]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                  선호 작가 선택 ({draftFavAuthors.length}/3)
+                </p>
+                {draftFavAuthors.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {draftFavAuthors.map((author) => {
+                      const cid = author.canonicalAuthorId ?? author.authorId;
+                      return (
+                        <button
+                          key={cid}
+                          type="button"
+                          onClick={() =>
+                            setDraftFavAuthors((prev) =>
+                              prev.filter(
+                                (item) => (item.canonicalAuthorId ?? item.authorId) !== cid
+                              )
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-md border border-[#006EB5]/35 bg-[#EAF2F8] px-2.5 py-1 text-xs font-bold text-[#183B60] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                        >
+                          <span>{author.name}</span>
+                          <X className="h-3 w-3" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 dark:border-white/10 dark:bg-[#252525]">
+                <Search className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+                <input
+                  type="text"
+                  value={authorQuery}
+                  onChange={(e) => setAuthorQuery(e.target.value)}
+                  placeholder="작가 이름으로 검색 (예: 한강, 김영하, 무라카미 하루키)"
+                  className="w-full bg-transparent text-sm text-[#212529] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                />
+                {authorQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setAuthorQuery('')}
+                    className="text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7]"
+                    aria-label="검색어 지우기"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {loadingCandidates ? (
+                <div className="flex items-center justify-center py-8 text-xs text-[#64748B] dark:text-[#A7A7A7] gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+                  <span>작가 목록을 불러오는 중...</span>
+                </div>
+              ) : candidatesError ? (
+                <p className="text-xs text-[#C62828] dark:text-[#F87171]">
+                  {candidatesError}
+                </p>
+              ) : authorCandidates.length === 0 ? (
+                <p className="py-6 text-center text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                  검색 결과가 없습니다.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                  {authorCandidates.map((author) => {
+                    const cid = author.canonicalAuthorId ?? author.authorId;
+                    const isSelected = draftFavAuthors.some(
+                      (item) => (item.canonicalAuthorId ?? item.authorId) === cid
+                    );
+                    const limitReached = !isSelected && draftFavAuthors.length >= 3;
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        disabled={limitReached}
+                        onClick={() => {
+                          setFavAuthorsError(null);
+                          setDraftFavAuthors((prev) => {
+                            if (
+                              prev.some(
+                                (item) =>
+                                  (item.canonicalAuthorId ?? item.authorId) === cid
+                              )
+                            ) {
+                              return prev.filter(
+                                (item) =>
+                                  (item.canonicalAuthorId ?? item.authorId) !== cid
+                              );
+                            }
+                            if (prev.length >= 3) return prev;
+                            return [
+                              ...prev,
+                              { ...author, authorId: cid, canonicalAuthorId: cid },
+                            ];
+                          });
+                        }}
+                        className={`relative flex flex-col items-center rounded-lg border p-3 text-center transition-colors ${
+                          isSelected
+                            ? 'border-[#006EB5] bg-[#D5E7F5] ring-2 ring-[#006EB5] dark:border-transparent dark:bg-[#2A2A2A] dark:ring-[#C9F56A]'
+                            : limitReached
+                              ? 'border-[#DDE4EC] bg-[#F5F7FA]/60 opacity-50 cursor-not-allowed dark:border-white/5 dark:bg-[#1E1E1E]'
+                              : 'border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#222222] dark:hover:bg-[#282828]'
+                        }`}
+                      >
+                        <div className="w-12 h-12 mb-2">
+                          <AuthorAvatar author={author} textClass="text-base" />
+                        </div>
+                        <span className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                          {author.name}
+                        </span>
+                        <span className="text-[11px] font-mono-num text-[#64748B] dark:text-[#A7A7A7]">
+                          도서 {(author.bookCount ?? 0).toLocaleString()}종
+                        </span>
+                        {isSelected && (
+                          <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {favAuthorsError && (
+                <p className="text-xs font-medium text-[#C62828] dark:text-[#F87171]">
+                  {favAuthorsError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DDE4EC] dark:border-white/10">
+                <button
+                  type="button"
+                  disabled={savingFavAuthors}
+                  onClick={() => setEditingAuthors(false)}
+                  className="rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  disabled={savingFavAuthors}
+                  onClick={async () => {
+                    setFavAuthorsError(null);
+                    setSavingFavAuthors(true);
+                    try {
+                      await onUpdateFavoriteAuthors(
+                        draftFavAuthors.map((a) => a.canonicalAuthorId ?? a.authorId)
+                      );
+                      setEditingAuthors(false);
+                    } catch (err) {
+                      setFavAuthorsError(getFriendlyApiErrorMessage(err));
+                    } finally {
+                      setSavingFavAuthors(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                >
+                  {savingFavAuthors && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>선호 작가 저장</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {myFavAuthors.length === 0 ? (
             <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
-              등록된 선호 작가가 없습니다. 작가 상세 페이지에서 선호 작가를 등록해보세요.
+              등록된 선호 작가가 없습니다. 상단의 ‘선호 작가 변경’ 버튼 또는 작가 상세 페이지에서 최대 3명의 작가를 등록해 보세요.
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-              {myFavAuthors.map((author) => (
-                <AuthorCard
-                  key={author.authorId}
-                  author={author}
-                  onSelect={(id) =>
-                    onNavigate({ name: 'author', authorId: id })
-                  }
-                />
-              ))}
+              {myFavAuthors.map((author) => {
+                const cid = author.canonicalAuthorId ?? author.authorId;
+                return (
+                  <div key={cid} className="space-y-1.5">
+                    <AuthorCard
+                      author={author}
+                      onSelect={(id) =>
+                        onNavigate({ name: 'author', authorId: id })
+                      }
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFavAuthors}
+                      onClick={() => {
+                        void onUpdateFavoriteAuthors(
+                          currentUser.favoriteAuthorIds.filter((id) => id !== cid)
+                        );
+                      }}
+                      className="w-full rounded border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] disabled:opacity-50 dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                    >
+                      선호 작가 해제
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </section>
@@ -980,13 +1248,11 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 onChange={(e) => setEditAge(e.target.value as AgeGroup)}
                 className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
-                {(['10대', '20대', '30대', '40대', '50대 이상'] as AgeGroup[]).map(
-                  (ag) => (
-                    <option key={ag} value={ag}>
-                      {ag}
-                    </option>
-                  )
-                )}
+                {REGISTER_AGE_GROUPS.map((ag) => (
+                  <option key={ag} value={ag}>
+                    {ag}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -998,7 +1264,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 </span>
               ) : (
                 <span className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                  현재 브라우저 세션 내 시연용 정보만 변경됩니다.
+                  선호 작가 설정은 [선호 작가] 탭에서 TiDB Cloud에 즉시 저장됩니다.
                 </span>
               )}
               <button
@@ -1013,7 +1279,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           <div className="flex items-start gap-2 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 text-xs text-[#64748B] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]">
             <Info className="h-4 w-4 shrink-0 text-[#006EB5] dark:text-[#C9F56A] mt-0.5" />
             <span>
-              실제 비밀번호 변경 및 회원 탈퇴 연동은 TiDB Cloud 데이터베이스 및 인증 서버 구축 단계에서 지원됩니다.
+              로그인 인증, 세션 유지 및 선호 작가 데이터는 TiDB Cloud와 연동되며, 닉네임·연령대 수정은 현재 화면 미리보기 범위에서 동작합니다.
             </span>
           </div>
         </section>
