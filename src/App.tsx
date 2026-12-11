@@ -2,10 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   MOCK_AUTHORS,
   MOCK_BOOKS,
-  MOCK_COMMENTS,
-  MOCK_COMMUNITIES,
   MOCK_HOPE_REQUESTS,
-  MOCK_POSTS,
   MOCK_RESERVATIONS,
 } from './data/mockData';
 import {
@@ -32,12 +29,11 @@ import {
   Author,
   Book,
   BookReservation,
-  CommunityPost,
   HopeBookRequest,
   LibraryCollection,
   LoanRecord,
   MemberProfile,
-  PostComment,
+  MyLibraryTab,
   ReadingLog,
   ReadingSource,
   RegisterAgeGroup,
@@ -75,12 +71,78 @@ import { LegalDocPage, SitemapPage } from './pages/SitemapAndLegalPage';
 const SIDEBAR_LIBRARY_PAGE_SIZE = 24;
 const SUMMARY_ACTIVITY_PAGE_SIZE = 20;
 
+const VALID_MY_LIBRARY_TABS = new Set<MyLibraryTab>([
+  'overview',
+  'recommendations',
+  'loans',
+  'reservations',
+  'hope',
+  'wishlist',
+  'authors',
+  'libraries',
+  'saved',
+  'logs',
+  'communities',
+  'activity',
+  'programs',
+  'settings',
+]);
+
+type CommunityRouteTab = 'feed' | 'popular' | 'latest' | 'joined' | 'directory' | 'recommended';
+
+const VALID_COMMUNITY_TABS = new Set<CommunityRouteTab>([
+  'feed',
+  'popular',
+  'latest',
+  'joined',
+  'directory',
+  'recommended',
+]);
+
 function parseInitialRouteFromLocation(): AppRoute {
   try {
     const params = new URLSearchParams(window.location.search);
     const libId = params.get('libraryId')?.trim();
     if (libId && /^[1-9]\d{0,18}$/.test(libId)) {
       return { name: 'library', libraryId: libId };
+    }
+    const postId = params.get('postId')?.trim();
+    const communityId = params.get('communityId')?.trim();
+    const validCommunityId =
+      communityId && /^[1-9]\d{0,18}$/.test(communityId) ? communityId : undefined;
+    const rawCommunityTab = params.get('ctab')?.trim() as CommunityRouteTab | undefined;
+    const validCommunityTab =
+      rawCommunityTab && VALID_COMMUNITY_TABS.has(rawCommunityTab)
+        ? rawCommunityTab
+        : 'feed';
+
+    if (postId && /^[1-9]\d{0,18}$/.test(postId)) {
+      return {
+        name: 'communities',
+        tab: validCommunityTab,
+        selectedCommunityId: validCommunityId,
+        postId,
+      };
+    }
+    if (validCommunityId) {
+      return {
+        name: 'communities',
+        tab: validCommunityTab,
+        selectedCommunityId: validCommunityId,
+      };
+    }
+    const page = params.get('page')?.trim();
+    if (page === 'communities') {
+      return {
+        name: 'communities',
+        tab: validCommunityTab,
+      };
+    }
+    if (page === 'my-library') {
+      const rawMlTab = params.get('mltab')?.trim() as MyLibraryTab | undefined;
+      const validMlTab =
+        rawMlTab && VALID_MY_LIBRARY_TABS.has(rawMlTab) ? rawMlTab : 'overview';
+      return { name: 'my-library', tab: validMlTab };
     }
   } catch {
     // ignore URL parse error
@@ -134,9 +196,6 @@ export default function App() {
   const [loadingMoreSavedLibraries, setLoadingMoreSavedLibraries] = useState(false);
 
   const [loadingMyLibraries, setLoadingMyLibraries] = useState(false);
-  const [communities, setCommunities] = useState(MOCK_COMMUNITIES);
-  const [posts, setPosts] = useState<CommunityPost[]>(MOCK_POSTS);
-  const [comments, setComments] = useState<PostComment[]>(MOCK_COMMENTS);
   const [loans, setLoans] = useState<LoanRecord[]>([]);
   const [loansTotal, setLoansTotal] = useState(0);
   const [loansActiveCount, setLoansActiveCount] = useState(0);
@@ -372,6 +431,8 @@ export default function App() {
   };
 
   const navigate = (nextRoute: AppRoute) => {
+    const isSamePageTabSwitch =
+      route.name === 'my-library' && nextRoute.name === 'my-library';
     setRoute(nextRoute);
     try {
       if (nextRoute.name === 'library') {
@@ -380,13 +441,42 @@ export default function App() {
           '',
           `/?libraryId=${encodeURIComponent(nextRoute.libraryId)}`
         );
-      } else if (window.location.search.includes('libraryId=')) {
+      } else if (
+        nextRoute.name === 'communities' &&
+        (nextRoute.postId || nextRoute.selectedCommunityId)
+      ) {
+        const params = new URLSearchParams();
+        if (nextRoute.postId) params.set('postId', nextRoute.postId);
+        if (nextRoute.selectedCommunityId) {
+          params.set('communityId', nextRoute.selectedCommunityId);
+        }
+        if (nextRoute.tab && nextRoute.tab !== 'feed') {
+          params.set('ctab', nextRoute.tab);
+        }
+        window.history.replaceState(null, '', `/?${params.toString()}`);
+      } else if (nextRoute.name === 'communities') {
+        const params = new URLSearchParams();
+        params.set('page', 'communities');
+        if (nextRoute.tab && nextRoute.tab !== 'feed') {
+          params.set('ctab', nextRoute.tab);
+        }
+        window.history.replaceState(null, '', `/?${params.toString()}`);
+      } else if (nextRoute.name === 'my-library') {
+        const params = new URLSearchParams();
+        params.set('page', 'my-library');
+        if (nextRoute.tab && nextRoute.tab !== 'overview') {
+          params.set('mltab', nextRoute.tab);
+        }
+        window.history.replaceState(null, '', `/?${params.toString()}`);
+      } else if (window.location.search) {
         window.history.replaceState(null, '', '/');
       }
     } catch {
       // ignore history errors
     }
-    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    if (!isSamePageTabSwitch) {
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    }
   };
 
   const handleRegisterLoadedBook = (loadedBook: Book) => {
@@ -434,7 +524,6 @@ export default function App() {
     rememberMe: boolean;
   }) => {
     const member = await loginAuthMemberApi(payload);
-    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
     setCurrentUser(member);
     mergeAuthorsIntoCatalog(member.favoriteAuthors);
     setAuthModalMode(null);
@@ -449,7 +538,6 @@ export default function App() {
     ageGroup: RegisterAgeGroup;
   }) => {
     const member = await registerAuthMemberApi(payload);
-    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
     setCurrentUser(member);
     setAuthModalMode(null);
     notify(`${member.nickname}님, 회원가입이 완료되었습니다!`);
@@ -466,7 +554,6 @@ export default function App() {
     setBookToAddLibrary(null);
     setPendingBookForCreate(null);
     setCreateLibraryOpen(false);
-    setPosts((prev) => prev.map((p) => (p.isLikedByMe ? { ...p, isLikedByMe: false } : p)));
     notify('로그아웃되었습니다.');
   };
 
@@ -681,86 +768,6 @@ export default function App() {
     );
   };
 
-  const handleToggleJoinCommunity = (communityId: number) => {
-    if (!currentUser) {
-      setAuthModalMode('login');
-      return;
-    }
-    const joined = currentUser.joinedCommunityIds.includes(communityId);
-    setCurrentUser((prev) =>
-      prev
-        ? {
-            ...prev,
-            joinedCommunityIds: joined
-              ? prev.joinedCommunityIds.filter((id) => id !== communityId)
-              : [...prev.joinedCommunityIds, communityId],
-          }
-        : prev
-    );
-    setCommunities((prev) =>
-      prev.map((c) =>
-        c.communityId === communityId
-          ? { ...c, memberCount: Math.max(0, c.memberCount + (joined ? -1 : 1)) }
-          : c
-      )
-    );
-  };
-
-  const handleCreatePost = (payload: {
-    communityId: number;
-    boardTag: CommunityPost['boardTag'];
-    title: string;
-    content: string;
-    recommendedBookId?: number;
-  }) => {
-    if (!currentUser) return;
-    const newPost: CommunityPost = {
-      postId: Math.max(0, ...posts.map((p) => p.postId)) + 1,
-      communityId: payload.communityId,
-      memberId: currentUser.memberId,
-      memberNickname: currentUser.nickname,
-      boardTag: payload.boardTag,
-      title: payload.title,
-      content: payload.content,
-      recommendedBookId: payload.recommendedBookId,
-      likeCount: 0,
-      createdAt: '2026-12-06',
-    };
-    setPosts((prev) => [newPost, ...prev]);
-    notify('새 게시글이 등록되었습니다.');
-  };
-
-  const handleToggleLikePost = (postId: number) => {
-    if (!currentUser) {
-      setAuthModalMode('login');
-      return;
-    }
-    setPosts((prev) =>
-      prev.map((p) => {
-        if (p.postId !== postId) return p;
-        const nextLiked = !p.isLikedByMe;
-        return {
-          ...p,
-          isLikedByMe: nextLiked,
-          likeCount: Math.max(0, p.likeCount + (nextLiked ? 1 : -1)),
-        };
-      })
-    );
-  };
-
-  const handleAddComment = (postId: number, content: string) => {
-    if (!currentUser) return;
-    const newComment: PostComment = {
-      commentId: Math.max(0, ...comments.map((c) => c.commentId)) + 1,
-      postId,
-      memberId: currentUser.memberId,
-      memberNickname: currentUser.nickname,
-      content,
-      createdAt: '2026-12-06',
-    };
-    setComments((prev) => [...prev, newComment]);
-  };
-
   const handleCreateReadingLogFromDetail = async (payload: {
     isbn13: string;
     readingDate: string;
@@ -782,9 +789,6 @@ export default function App() {
             books={books}
             authors={authors}
             libraries={myLibraries}
-            communities={communities}
-            posts={posts}
-            comments={comments}
             onNavigate={navigate}
             onQuickAddLibrary={handleQuickAddLibrary}
           />
@@ -802,8 +806,6 @@ export default function App() {
             books={books}
             authors={authors}
             libraries={myLibraries}
-            communities={communities}
-            posts={posts}
             onNavigate={navigate}
             onQuickAddLibrary={handleQuickAddLibrary}
           />
@@ -817,8 +819,6 @@ export default function App() {
             books={books}
             authors={authors}
             libraries={myLibraries}
-            communities={communities}
-            posts={posts}
             onNavigate={navigate}
             onQuickAddLibrary={handleQuickAddLibrary}
           />
@@ -897,8 +897,6 @@ export default function App() {
             fallbackAuthor={fallbackAuthor}
             books={books}
             authors={authors}
-            communities={communities}
-            posts={posts}
             currentUser={currentUser}
             onNavigate={navigate}
             onToggleFavoriteAuthor={handleToggleFavoriteAuthor}
@@ -1020,20 +1018,12 @@ export default function App() {
           <CommunitiesPage
             initialTab={route.tab}
             initialCommunityId={route.selectedCommunityId}
-            initialBoardFilter={route.boardFilter}
             initialPostId={route.postId}
             currentUser={currentUser}
-            communities={communities}
-            posts={posts}
-            comments={comments}
             authors={authors}
-            books={books}
             onNavigate={navigate}
-            onToggleJoinCommunity={handleToggleJoinCommunity}
-            onCreatePost={handleCreatePost}
-            onToggleLikePost={handleToggleLikePost}
-            onAddComment={handleAddComment}
             onRequireLogin={() => setAuthModalMode('login')}
+            onNotify={notify}
           />
         );
       case 'my-library':
@@ -1041,6 +1031,7 @@ export default function App() {
           <MyLibraryPage
             initialTab={route.tab}
             currentUser={currentUser}
+            authLoading={authLoading}
             authors={authors}
             books={books}
             libraries={myLibraries}
@@ -1053,9 +1044,6 @@ export default function App() {
             hasMoreSavedLibraries={savedLibraries.length < savedLibrariesTotal}
             loadingMoreSavedLibraries={loadingMoreSavedLibraries}
             onLoadMoreSavedLibraries={() => void handleLoadMoreSavedLibraries()}
-            communities={communities}
-            posts={posts}
-            comments={comments}
             loans={loans}
             loansTotal={loansTotal}
             loansActiveCount={loansActiveCount}

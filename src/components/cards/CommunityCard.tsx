@@ -5,22 +5,37 @@ import { CommunityCover } from '../media/CommunityCover';
 
 interface CommunityCardProps {
   community: Community;
-  authors: Author[];
-  postCount: number;
+  authors?: Author[];
+  postCount?: number;
   isJoined?: boolean;
-  onSelect: (communityId: number) => void;
+  onSelect: (communityId: string) => void;
 }
 
 export const CommunityCard: React.FC<CommunityCardProps> = ({
   community,
-  authors,
+  authors = [],
   postCount,
-  isJoined = false,
+  isJoined,
   onSelect,
 }) => {
-  const linkedAuthor = community.authorId
-    ? authors.find((a) => a.authorId === community.authorId)
+  const targetAuthorId = community.canonicalAuthorId ?? community.authorId;
+  const linkedAuthor = targetAuthorId
+    ? authors.find(
+        (a) => a.authorId === targetAuthorId || a.canonicalAuthorId === targetAuthorId
+      )
     : undefined;
+  const effectivePostCount = postCount ?? community.postCount ?? 0;
+  const effectiveJoined = isJoined ?? community.isJoinedByMe ?? false;
+  const typeLabel =
+    community.type === 'author'
+      ? '작가 커뮤니티'
+      : community.type === 'kdc'
+        ? community.kdcCode
+          ? `KDC ${community.kdcCode}`
+          : '분야 커뮤니티'
+        : community.type === 'mixed'
+          ? '작가·분야'
+          : '독서 모임';
 
   return (
     <div
@@ -42,22 +57,27 @@ export const CommunityCard: React.FC<CommunityCardProps> = ({
         </span>
       </div>
 
-      <h3 className="text-[15px] font-bold text-[#212529] dark:text-[#F5F5F5] line-clamp-1">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+        <span className="truncate">{typeLabel}</span>
+        {effectiveJoined && (
+          <span className="text-[#287A50] dark:text-[#C9F56A] shrink-0">가입됨</span>
+        )}
+      </div>
+
+      <h3 className="mt-0.5 text-[15px] font-bold text-[#212529] dark:text-[#F5F5F5] line-clamp-1">
         {community.name}
       </h3>
       <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#A7A7A7] line-clamp-2 leading-snug">
-        {community.description}
+        {community.recommendationReasons?.[0] || community.description}
       </p>
-      <div className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#64748B] dark:text-[#A7A7A7]/80">
-        <span className="font-mono-num">참여 {community.memberCount}명</span>
+      <div className="mt-auto pt-2 flex items-center gap-1.5 text-[12px] text-[#64748B] dark:text-[#A7A7A7]/80">
+        <span className="font-mono-num">
+          참여 {community.memberCount.toLocaleString()}명
+        </span>
         <span aria-hidden="true">·</span>
-        <span className="font-mono-num">게시글 {postCount}</span>
-        {isJoined && (
-          <>
-            <span aria-hidden="true">·</span>
-            <span className="text-[#287A50] dark:text-[#C9F56A] font-semibold">가입됨</span>
-          </>
-        )}
+        <span className="font-mono-num">
+          게시글 {effectivePostCount.toLocaleString()}
+        </span>
       </div>
     </div>
   );

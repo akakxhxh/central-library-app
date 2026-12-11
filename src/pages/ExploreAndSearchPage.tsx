@@ -15,6 +15,7 @@ import {
   BookSortOption,
   fetchAuthorsApi,
   fetchBooksApi,
+  fetchCommunitiesApi,
   fetchKdcCategoriesApi,
   fetchPublicLibrariesApi,
   getFriendlyApiErrorMessage,
@@ -24,7 +25,6 @@ import {
   Author,
   Book,
   Community,
-  CommunityPost,
   ExploreTab,
   KdcCategory,
   KdcCode,
@@ -50,8 +50,6 @@ interface ExploreAndSearchPageProps {
   books: Book[];
   authors: Author[];
   libraries: LibraryCollection[];
-  communities: Community[];
-  posts: CommunityPost[];
   onNavigate: (route: AppRoute) => void;
   onQuickAddLibrary: (book: Book) => void;
 }
@@ -81,8 +79,6 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
   books: demoBooks,
   authors: demoAuthors,
   libraries,
-  communities,
-  posts,
   onNavigate,
   onQuickAddLibrary,
 }) => {
@@ -123,6 +119,10 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
 
   const [publicLibsResult, setPublicLibsResult] = useState<{
     items: LibraryCollection[];
+    total: number;
+  }>({ items: [], total: 0 });
+  const [communitiesResult, setCommunitiesResult] = useState<{
+    items: Community[];
     total: number;
   }>({ items: [], total: 0 });
   const [loadingBooks, setLoadingBooks] = useState(false);
@@ -302,6 +302,32 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
     return () => controller.abort();
   }, [activeTab, debouncedQuery, reloadNonce]);
 
+  useEffect(() => {
+    if (activeTab !== 'all') return;
+    const controller = new AbortController();
+    fetchCommunitiesApi(
+      {
+        q: debouncedQuery.trim() || undefined,
+        kdc: selectedKdc,
+        sort: 'popular',
+        page: 1,
+        limit: 12,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setCommunitiesResult({ items: res.items, total: res.total });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCommunitiesResult({ items: [], total: 0 });
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab, debouncedQuery, selectedKdc, currentUser?.memberId, reloadNonce]);
+
   const q = debouncedQuery.trim().toLowerCase();
 
   const matchedLibraries = publicLibsResult.items.length > 0 ? publicLibsResult.items : libraries.filter((lib) => {
@@ -314,14 +340,7 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
     );
   });
 
-  const matchedCommunities = communities.filter((com) => {
-    if (selectedKdc && com.kdcCode && com.kdcCode !== selectedKdc) return false;
-    if (!q) return true;
-    return (
-      com.name.toLowerCase().includes(q) ||
-      com.description.toLowerCase().includes(q)
-    );
-  });
+  const matchedCommunities = communitiesResult.items;
 
   const hasCombinedFilters = Boolean(
     titleFilter.trim() ||
@@ -953,24 +972,27 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
         </section>
       )}
 
-      {/* Results: Communities (Demo) */}
+      {/* Results: Communities (Real TiDB Cloud) */}
       {activeTab === 'all' && matchedCommunities.length > 0 && (
         <section>
-          <h2 className="mb-4 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
-            독서 커뮤니티 ({matchedCommunities.length} · 시연)
-          </h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+              독서 커뮤니티 ({communitiesResult.total.toLocaleString()})
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'communities', tab: 'directory' })}
+              className="text-xs font-bold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              전체보기 →
+            </button>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
             {matchedCommunities.map((com) => (
               <CommunityCard
                 key={com.communityId}
                 community={com}
                 authors={demoAuthors}
-                postCount={
-                  posts.filter((p) => p.communityId === com.communityId).length
-                }
-                isJoined={currentUser?.joinedCommunityIds.includes(
-                  com.communityId
-                )}
                 onSelect={(id) =>
                   onNavigate({
                     name: 'communities',

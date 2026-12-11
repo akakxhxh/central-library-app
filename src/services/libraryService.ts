@@ -5,6 +5,12 @@ import {
   AuthorVariantLink,
   Book,
   BookAuthorLink,
+  Community,
+  CommunityCategoryType,
+  CommunityDetailResult,
+  CommunityPost,
+  CommunityRecommendationItem,
+  CommunityRecommendationsResult,
   KdcCategory,
   KdcCode,
   LibraryCollection,
@@ -12,9 +18,16 @@ import {
   LoanRecord,
   MemberProfile,
   MemberRecommendationsResult,
+  MyCommunityCommentItem,
+  PaginatedCommentsResult,
+  PaginatedCommunitiesResult,
   PaginatedLibrariesResult,
   PaginatedLoansResult,
+  PaginatedMyCommentsResult,
+  PaginatedPostsResult,
   PaginatedReadingLogsResult,
+  PostComment,
+  PostDetailResult,
   PublicPopularRecommendationsResult,
   ReadingLog,
   ReadingSource,
@@ -1968,6 +1981,771 @@ export function hasIncompleteWrappedData(params: {
   } = params;
   return totalLoansCount > loadedLoansCount || totalReadingLogsCount > loadedReadingLogsCount;
 }
+
+// ---------- Reading Community API Clients & Mappers ----------
+
+interface ApiCommunityDto {
+  communityId: string;
+  communityName: string;
+  description: string | null;
+  communityType: CommunityCategoryType;
+  authorId: number | null;
+  canonicalAuthorId: number | null;
+  canonicalAuthorName: string | null;
+  authorName: string | null;
+  authorityId: number | null;
+  identityStatus: AuthorIdentityStatus | null;
+  authorBookCount: number | null;
+  authorTotalLoans: number | null;
+  kdcCode: KdcCode | null;
+  kdcRawCode: string | null;
+  kdcName: string | null;
+  representativeColor: string;
+  memberCount: number;
+  postCount: number;
+  latestActivityAt: string;
+  createdAt: string;
+  isJoinedByMe: boolean;
+  recommendationScore?: number;
+  recommendationReasons?: string[];
+}
+
+interface ApiCommunityPostDto {
+  postId: string;
+  communityId: string;
+  communityName: string;
+  communityType: CommunityCategoryType;
+  communityKdcCode: KdcCode | null;
+  communityAuthorId: number | null;
+  memberId: number;
+  authorNickname: string;
+  isOwner: boolean;
+  isDemoVirtualUser: boolean;
+  title: string;
+  content: string;
+  recommendedIsbn: string | null;
+  recommendedBook: ApiBookDto | null;
+  likeCount: number;
+  commentCount: number;
+  isLikedByMe: boolean;
+  createdAt: string;
+}
+
+interface ApiPostCommentDto {
+  commentId: string;
+  postId: string;
+  memberId: number;
+  authorNickname: string;
+  isOwner: boolean;
+  isDemoVirtualUser: boolean;
+  content: string;
+  createdAt: string;
+}
+
+interface ApiMyCommentDto extends ApiPostCommentDto {
+  postTitle: string;
+  communityId: string;
+  communityName: string;
+}
+
+function mapApiCommunityDto(dto: ApiCommunityDto): Community {
+  return {
+    communityId: String(dto.communityId),
+    type: dto.communityType,
+    name: dto.communityName,
+    description: dto.description ?? '',
+    authorId: dto.authorId ?? undefined,
+    canonicalAuthorId: dto.canonicalAuthorId,
+    canonicalAuthorName: dto.canonicalAuthorName,
+    authorName: dto.authorName,
+    authorityId: dto.authorityId,
+    identityStatus: dto.identityStatus,
+    authorBookCount: dto.authorBookCount,
+    authorTotalLoans: dto.authorTotalLoans,
+    kdcCode: dto.kdcCode ?? undefined,
+    kdcRawCode: dto.kdcRawCode,
+    kdcName: dto.kdcName,
+    representativeColor: dto.representativeColor,
+    memberCount: Number(dto.memberCount ?? 0),
+    postCount: Number(dto.postCount ?? 0),
+    latestActivityAt: dto.latestActivityAt,
+    createdAt: dto.createdAt,
+    isJoinedByMe: Boolean(dto.isJoinedByMe),
+    recommendationScore: dto.recommendationScore,
+    recommendationReasons: dto.recommendationReasons,
+  };
+}
+
+function mapApiPostDto(dto: ApiCommunityPostDto): CommunityPost {
+  return {
+    postId: String(dto.postId),
+    communityId: String(dto.communityId),
+    communityName: dto.communityName,
+    communityType: dto.communityType,
+    communityKdcCode: dto.communityKdcCode,
+    communityAuthorId: dto.communityAuthorId,
+    memberId: Number(dto.memberId),
+    memberNickname: dto.authorNickname,
+    isOwner: Boolean(dto.isOwner),
+    isDemoVirtualUser: Boolean(dto.isDemoVirtualUser),
+    title: dto.title,
+    content: dto.content,
+    recommendedIsbn: dto.recommendedIsbn,
+    recommendedBook: dto.recommendedBook ? mapApiBookToBook(dto.recommendedBook) : null,
+    likeCount: Number(dto.likeCount ?? 0),
+    commentCount: Number(dto.commentCount ?? 0),
+    isLikedByMe: Boolean(dto.isLikedByMe),
+    createdAt: dto.createdAt,
+  };
+}
+
+function mapApiCommentDto(dto: ApiPostCommentDto): PostComment {
+  return {
+    commentId: String(dto.commentId),
+    postId: String(dto.postId),
+    memberId: Number(dto.memberId),
+    memberNickname: dto.authorNickname,
+    isOwner: Boolean(dto.isOwner),
+    isDemoVirtualUser: Boolean(dto.isDemoVirtualUser),
+    content: dto.content,
+    createdAt: dto.createdAt,
+  };
+}
+
+export function buildCommunityPostShareUrl(postId: string, communityId?: string): string {
+  const params = new URLSearchParams();
+  params.set('postId', postId);
+  if (communityId) {
+    params.set('communityId', communityId);
+  }
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  return `${origin}/?${params.toString()}`;
+}
+
+export async function fetchCommunitiesApi(
+  options?: {
+    filter?: 'all' | 'author' | 'kdc' | 'joined' | 'recommended';
+    q?: string;
+    kdc?: KdcCode | string;
+    authorId?: number;
+    sort?: 'popular' | 'active' | 'latest';
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedCommunitiesResult> {
+  const params = new URLSearchParams();
+  if (options?.filter && options.filter !== 'all') params.set('filter', options.filter);
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.kdc && options.kdc !== 'all') params.set('kdc', options.kdc);
+  if (options?.authorId) params.set('authorId', String(options.authorId));
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/communities?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    totalJoinedCount?: number;
+  };
+  return {
+    items: data.items.map(mapApiCommunityDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+    totalJoinedCount: data.totalJoinedCount,
+  };
+}
+
+export async function fetchCommunityDetailApi(
+  communityId: string,
+  signal?: AbortSignal
+): Promise<CommunityDetailResult> {
+  const res = await fetch(`/api/communities/${encodeURIComponent(communityId)}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 정보를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    community: ApiCommunityDto;
+    author: ApiAuthorDto | null;
+    popularKdcBooks: ApiBookDto[];
+  };
+  return {
+    community: mapApiCommunityDto(data.community),
+    author: data.author ? mapApiAuthorToAuthor(data.author) : null,
+    popularKdcBooks: (data.popularKdcBooks ?? []).map(mapApiBookToBook),
+  };
+}
+
+export async function fetchMyJoinedCommunitiesApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedCommunitiesResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/communities?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '가입한 커뮤니티 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    totalJoinedCount?: number;
+  };
+  return {
+    items: data.items.map(mapApiCommunityDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+    totalJoinedCount: data.totalJoinedCount,
+  };
+}
+
+export async function fetchMyCommunityRecommendationsApi(
+  options?: { limit?: number; includeJoined?: boolean },
+  signal?: AbortSignal
+): Promise<CommunityRecommendationsResult> {
+  const params = new URLSearchParams();
+  if (options?.limit) params.set('limit', String(options.limit));
+  if (options?.includeJoined) params.set('includeJoined', 'true');
+
+  const res = await fetch(`/api/me/community-recommendations?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '추천 커뮤니티를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: {
+      community: ApiCommunityDto;
+      recommendationScore: number;
+      factorScores: CommunityRecommendationItem['factorScores'];
+      reasons: string[];
+      primaryReason: string;
+    }[];
+    activeWeights: CommunityRecommendationsResult['activeWeights'];
+    baseWeights: CommunityRecommendationsResult['baseWeights'];
+    profileSummary: CommunityRecommendationsResult['profileSummary'];
+    algorithmNote: string;
+  };
+  return {
+    items: data.items.map((item) => ({
+      ...item,
+      community: mapApiCommunityDto(item.community),
+    })),
+    activeWeights: data.activeWeights,
+    baseWeights: data.baseWeights,
+    profileSummary: data.profileSummary,
+    algorithmNote: data.algorithmNote,
+  };
+}
+
+export async function joinCommunityApi(communityId: string): Promise<{
+  communityId: string;
+  joined: boolean;
+  alreadyJoined: boolean;
+  memberCount: number;
+}> {
+  const res = await fetch(`/api/me/communities/${encodeURIComponent(communityId)}/join`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 가입에 실패했습니다.');
+  }
+  return (await res.json()) as {
+    communityId: string;
+    joined: boolean;
+    alreadyJoined: boolean;
+    memberCount: number;
+  };
+}
+
+export async function leaveCommunityApi(communityId: string): Promise<{
+  communityId: string;
+  joined: boolean;
+  memberCount: number;
+}> {
+  const res = await fetch(`/api/me/communities/${encodeURIComponent(communityId)}/join`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 탈퇴에 실패했습니다.');
+  }
+  return (await res.json()) as {
+    communityId: string;
+    joined: boolean;
+    memberCount: number;
+  };
+}
+
+export async function fetchPostsApi(
+  options?: {
+    communityId?: string;
+    joinedOnly?: boolean;
+    q?: string;
+    sort?: 'latest' | 'popular';
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedPostsResult> {
+  const params = new URLSearchParams();
+  if (options?.communityId && options.communityId !== 'all') {
+    params.set('communityId', options.communityId);
+  }
+  if (options?.joinedOnly) params.set('joinedOnly', 'true');
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/posts?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 게시글을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityPostDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiPostDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchCommunityPostsApi(
+  communityId: string,
+  options?: {
+    q?: string;
+    sort?: 'latest' | 'popular';
+    page?: number;
+    limit?: number;
+  },
+  signal?: AbortSignal
+): Promise<PaginatedPostsResult> {
+  const params = new URLSearchParams();
+  if (options?.q?.trim()) params.set('q', options.q.trim());
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(
+    `/api/communities/${encodeURIComponent(communityId)}/posts?${params.toString()}`,
+    {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal,
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 게시글을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityPostDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiPostDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchPostDetailApi(
+  postId: string,
+  signal?: AbortSignal
+): Promise<PostDetailResult> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 상세 정보를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    post: ApiCommunityPostDto;
+    community: ApiCommunityDto;
+  };
+  return {
+    post: mapApiPostDto(data.post),
+    community: mapApiCommunityDto(data.community),
+  };
+}
+
+export async function createCommunityPostApi(
+  communityId: string,
+  payload: {
+    title: string;
+    content: string;
+    recommendedIsbn?: string | null;
+  }
+): Promise<CommunityPost> {
+  const res = await fetch(`/api/communities/${encodeURIComponent(communityId)}/posts`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 등록에 실패했습니다.');
+  }
+  const data = (await res.json()) as { post: ApiCommunityPostDto };
+  return mapApiPostDto(data.post);
+}
+
+export async function updatePostApi(
+  postId: string,
+  payload: {
+    title?: string;
+    content?: string;
+    recommendedIsbn?: string | null;
+  }
+): Promise<CommunityPost> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 수정에 실패했습니다.');
+  }
+  const data = (await res.json()) as { post: ApiCommunityPostDto };
+  return mapApiPostDto(data.post);
+}
+
+export async function deletePostApi(postId: string): Promise<string> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 삭제에 실패했습니다.');
+  }
+  const data = (await res.json()) as { deletedPostId: string };
+  return String(data.deletedPostId);
+}
+
+export async function fetchPostCommentsApi(
+  postId: string,
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedCommentsResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(
+    `/api/posts/${encodeURIComponent(postId)}/comments?${params.toString()}`,
+    {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal,
+    }
+  );
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '댓글 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiPostCommentDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiCommentDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function createPostCommentApi(
+  postId: string,
+  content: string
+): Promise<PostComment> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '댓글 등록에 실패했습니다.');
+  }
+  const data = (await res.json()) as { comment: ApiPostCommentDto };
+  return mapApiCommentDto(data.comment);
+}
+
+export async function updateCommentApi(
+  commentId: string,
+  content: string
+): Promise<PostComment> {
+  const res = await fetch(`/api/comments/${encodeURIComponent(commentId)}`, {
+    method: 'PATCH',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ content }),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '댓글 수정에 실패했습니다.');
+  }
+  const data = (await res.json()) as { comment: ApiPostCommentDto };
+  return mapApiCommentDto(data.comment);
+}
+
+export async function deleteCommentApi(commentId: string): Promise<{
+  deletedCommentId: string;
+  postId: string;
+}> {
+  const res = await fetch(`/api/comments/${encodeURIComponent(commentId)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '댓글 삭제에 실패했습니다.');
+  }
+  return (await res.json()) as { deletedCommentId: string; postId: string };
+}
+
+export async function likePostApi(postId: string): Promise<{
+  postId: string;
+  liked: boolean;
+  likeCount: number;
+}> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/like`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 공감에 실패했습니다.');
+  }
+  return (await res.json()) as { postId: string; liked: boolean; likeCount: number };
+}
+
+export async function unlikePostApi(postId: string): Promise<{
+  postId: string;
+  liked: boolean;
+  likeCount: number;
+}> {
+  const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/like`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json',
+    },
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '게시글 공감 취소에 실패했습니다.');
+  }
+  return (await res.json()) as { postId: string; liked: boolean; likeCount: number };
+}
+
+export async function fetchMyPostsApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedPostsResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/posts?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '작성한 게시글 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityPostDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiPostDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchMyCommentsApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedMyCommentsResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/comments?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '작성한 댓글 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiMyCommentDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map((item) => ({
+      ...mapApiCommentDto(item),
+      postTitle: item.postTitle,
+      communityId: String(item.communityId),
+      communityName: item.communityName,
+    })),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
+export async function fetchMyLikedPostsApi(
+  options?: { page?: number; limit?: number },
+  signal?: AbortSignal
+): Promise<PaginatedPostsResult> {
+  const params = new URLSearchParams();
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+
+  const res = await fetch(`/api/me/liked-posts?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '공감한 게시글 목록을 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as {
+    items: ApiCommunityPostDto[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  return {
+    items: data.items.map(mapApiPostDto),
+    total: data.total,
+    page: data.page,
+    limit: data.limit,
+    totalPages: data.totalPages,
+  };
+}
+
 
 
 

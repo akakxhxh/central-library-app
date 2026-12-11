@@ -128,48 +128,150 @@ export interface LibraryCollection {
   accentColor?: string;
 }
 
-export type CommunityCategoryType =
-  | 'author'
-  | 'kdc'
-  | 'free'
-  | 'review'
-  | 'recommend'
-  | 'discussion'
-  | 'club-review'
-  | 'program-review'
-  | 'qna';
+export type CommunityCategoryType = 'author' | 'kdc' | 'mixed' | 'general';
 
 export interface Community {
-  communityId: number;
+  communityId: string;
   type: CommunityCategoryType;
   name: string;
   description: string;
   authorId?: number;
+  canonicalAuthorId?: number | null;
+  canonicalAuthorName?: string | null;
+  authorName?: string | null;
+  authorityId?: number | null;
+  identityStatus?: AuthorIdentityStatus | null;
+  authorBookCount?: number | null;
+  authorTotalLoans?: number | null;
   kdcCode?: KdcCode;
+  kdcRawCode?: string | null;
+  kdcName?: string | null;
+  representativeColor?: string;
   memberCount: number;
+  postCount: number;
+  latestActivityAt?: string;
+  createdAt?: string;
+  isJoinedByMe?: boolean;
+  recommendationScore?: number;
+  recommendationReasons?: string[];
 }
 
 export interface CommunityPost {
-  postId: number;
-  communityId: number;
+  postId: string;
+  communityId: string;
+  communityName?: string;
+  communityType?: CommunityCategoryType;
+  communityKdcCode?: KdcCode | null;
+  communityAuthorId?: number | null;
   memberId: number;
   memberNickname: string;
-  boardTag: '자유이야기' | '독후감·서평' | '책추천나눔' | '독서토론' | '모임후기' | '프로그램후기' | '질문답변';
+  isOwner?: boolean;
+  isDemoVirtualUser?: boolean;
   title: string;
   content: string;
-  recommendedBookId?: number;
+  recommendedIsbn?: string | null;
+  recommendedBook?: Book | null;
   likeCount: number;
+  commentCount: number;
   createdAt: string;
   isLikedByMe?: boolean;
 }
 
 export interface PostComment {
-  commentId: number;
-  postId: number;
+  commentId: string;
+  postId: string;
   memberId: number;
   memberNickname: string;
+  isOwner?: boolean;
+  isDemoVirtualUser?: boolean;
   content: string;
   createdAt: string;
+}
+
+export interface MyCommunityCommentItem extends PostComment {
+  postTitle: string;
+  communityId: string;
+  communityName: string;
+}
+
+export interface PaginatedCommunitiesResult {
+  items: Community[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  totalJoinedCount?: number;
+}
+
+export interface CommunityDetailResult {
+  community: Community;
+  author: Author | null;
+  popularKdcBooks: Book[];
+}
+
+export interface CommunityRecommendationItem {
+  community: Community;
+  recommendationScore: number;
+  factorScores: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  reasons: string[];
+  primaryReason: string;
+}
+
+export interface CommunityRecommendationsResult {
+  items: CommunityRecommendationItem[];
+  activeWeights: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  baseWeights: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  profileSummary: {
+    favoriteAuthorCount: number;
+    readBookCount: number;
+    topGenres: { kdcCode: KdcCode; kdcName: string; count: number; share: number }[];
+    hasPersonalizedSignals: boolean;
+  };
+  algorithmNote: string;
+}
+
+export interface PaginatedPostsResult {
+  items: CommunityPost[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PostDetailResult {
+  post: CommunityPost;
+  community: Community;
+}
+
+export interface PaginatedCommentsResult {
+  items: PostComment[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PaginatedMyCommentsResult {
+  items: MyCommunityCommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface LoanRecord {
@@ -291,7 +393,7 @@ export interface MemberProfile {
   favoriteAuthorIds: number[];
   favoriteAuthors?: Author[];
   wishlistBookIds: number[];
-  joinedCommunityIds: number[];
+  joinedCommunityIds: string[];
   savedLibraryIds: string[];
   appliedProgramIds: number[];
   joinedAt: string;
@@ -471,10 +573,9 @@ export type AppRoute =
   | { name: 'programs'; category?: ProgramCategory | 'all'; programId?: number; view?: 'list' | 'calendar' }
   | {
       name: 'communities';
-      tab?: 'feed' | 'popular' | 'latest' | 'joined' | 'directory';
-      selectedCommunityId?: number;
-      boardFilter?: string;
-      postId?: number;
+      tab?: 'feed' | 'popular' | 'latest' | 'joined' | 'directory' | 'recommended';
+      selectedCommunityId?: string;
+      postId?: string;
     }
   | { name: 'notices'; tab?: NoticeTab; noticeId?: number }
   | { name: 'my-library'; tab?: MyLibraryTab }

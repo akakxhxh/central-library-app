@@ -29,6 +29,34 @@ export interface ReadingLogsIndexSchema {
   columnName: string;
 }
 
+export interface CommunityTableColumnInfo {
+  tableName: string;
+  columnName: string;
+  columnType: string;
+  charMaxLen: number | null;
+  isNullable: string;
+  columnDefault: string | null;
+  extra: string;
+}
+
+export interface CommunityTableIndexInfo {
+  tableName: string;
+  indexName: string;
+  nonUnique: number;
+  seqInIndex: number;
+  columnName: string;
+}
+
+export interface CommunityTableFkInfo {
+  tableName: string;
+  constraintName: string;
+  columnName: string;
+  referencedTableName: string;
+  referencedColumnName: string;
+  deleteRule: string;
+  updateRule: string;
+}
+
 export interface DbHealthReport {
   ok: boolean;
   environment: string;
@@ -42,11 +70,31 @@ export interface DbHealthReport {
     tlsVerified: boolean;
     connectTimeoutMs: number;
   };
-  results: DbHealthSqlResults | null;
+  results: (DbHealthSqlResults & { viewCount?: number | null }) | null;
   readingLogsSchema?: {
     accessible: boolean;
     columns: ReadingLogsColumnSchema[];
     indexes: ReadingLogsIndexSchema[];
+    errorCode?: string;
+  };
+  communitySchema?: {
+    accessible: boolean;
+    columns: CommunityTableColumnInfo[];
+    indexes: CommunityTableIndexInfo[];
+    foreignKeys: CommunityTableFkInfo[];
+    counts: {
+      communities: number;
+      communityMembers: number;
+      posts: number;
+      comments: number;
+      postLikes: number;
+    };
+    communityTypeBreakdown: {
+      hasAuthor: number;
+      hasKdc: number;
+      cnt: number;
+    }[];
+    communitiesSample: Record<string, unknown>[];
     errorCode?: string;
   };
   error?: ClassifiedDbError;
@@ -168,6 +216,13 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
          AND table_type = 'BASE TABLE'`,
       ['reading_wrapped']
     );
+    const [viewRows] = await connection.query<TableCountRow[]>(
+      `SELECT COUNT(*) AS table_count
+       FROM information_schema.tables
+       WHERE table_schema = ?
+         AND table_type = 'VIEW'`,
+      ['reading_wrapped']
+    );
 
     const activeDb = dbRows[0]?.database_name || 'reading_wrapped';
     let readingLogsSchema: DbHealthReport['readingLogsSchema'];
@@ -222,6 +277,168 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
       };
     }
 
+    let communitySchema: DbHealthReport['communitySchema'];
+    try {
+      const communityTables = ['communities', 'community_members', 'posts', 'comments', 'post_likes'];
+      const placeholders = communityTables.map(() => '?').join(', ');
+
+      const [cColRows] = await connection.query<
+        (RowDataPacket & {
+          table_name: string;
+          column_name: string;
+          column_type: string;
+          char_max_len: number | null;
+          is_nullable: string;
+          column_default: string | null;
+          extra: string;
+        })[]
+      >(
+        `SELECT TABLE_NAME AS table_name,
+                COLUMN_NAME AS column_name,
+                COLUMN_TYPE AS column_type,
+                CHARACTER_MAXIMUM_LENGTH AS char_max_len,
+                IS_NULLABLE AS is_nullable,
+                COLUMN_DEFAULT AS column_default,
+                EXTRA AS extra
+         FROM information_schema.columns
+         WHERE table_schema = ?
+           AND table_name IN (${placeholders})
+         ORDER BY TABLE_NAME ASC, ORDINAL_POSITION ASC`,
+        [activeDb, ...communityTables]
+      );
+
+      const [cIdxRows] = await connection.query<
+        (RowDataPacket & {
+          table_name: string;
+          index_name: string;
+          non_unique: number;
+          seq_in_index: number;
+          column_name: string;
+        })[]
+      >(
+        `SELECT TABLE_NAME AS table_name,
+                INDEX_NAME AS index_name,
+                NON_UNIQUE AS non_unique,
+                SEQ_IN_INDEX AS seq_in_index,
+                COLUMN_NAME AS column_name
+         FROM information_schema.statistics
+         WHERE table_schema = ?
+           AND table_name IN (${placeholders})
+         ORDER BY TABLE_NAME ASC, INDEX_NAME ASC, SEQ_IN_INDEX ASC`,
+        [activeDb, ...communityTables]
+      );
+
+      const [cFkRows] = await connection.query<
+        (RowDataPacket & {
+          table_name: string;
+          constraint_name: string;
+          column_name: string;
+          referenced_table_name: string;
+          referenced_column_name: string;
+          delete_rule: string;
+          update_rule: string;
+        })[]
+      >(
+        `SELECT kcu.TABLE_NAME AS table_name,
+                kcu.CONSTRAINT_NAME AS constraint_name,
+                kcu.COLUMN_NAME AS column_name,
+                kcu.REFERENCED_TABLE_NAME AS referenced_table_name,
+                kcu.REFERENCED_COLUMN_NAME AS referenced_column_name,
+                rc.DELETE_RULE AS delete_rule,
+                rc.UPDATE_RULE AS update_rule
+         FROM information_schema.key_column_usage kcu
+         INNER JOIN information_schema.referential_constraints rc
+           ON rc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
+          AND rc.TABLE_NAME = kcu.TABLE_NAME
+          AND rc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+         WHERE kcu.TABLE_SCHEMA = ?
+           AND kcu.TABLE_NAME IN (${placeholders})
+           AND kcu.REFERENCED_TABLE_NAME IS NOT NULL
+         ORDER BY kcu.TABLE_NAME ASC, kcu.CONSTRAINT_NAME ASC`,
+        [activeDb, ...communityTables]
+      );
+
+      const [[cntCom], [cntMem], [cntPost], [cntComment], [cntLike], [breakdownRows], [sampleRows]] =
+        await Promise.all([
+          connection.query<(RowDataPacket & { cnt: number })[]>('SELECT COUNT(*) AS cnt FROM communities'),
+          connection.query<(RowDataPacket & { cnt: number })[]>('SELECT COUNT(*) AS cnt FROM community_members'),
+          connection.query<(RowDataPacket & { cnt: number })[]>('SELECT COUNT(*) AS cnt FROM posts'),
+          connection.query<(RowDataPacket & { cnt: number })[]>('SELECT COUNT(*) AS cnt FROM comments'),
+          connection.query<(RowDataPacket & { cnt: number })[]>('SELECT COUNT(*) AS cnt FROM post_likes'),
+          connection.query<(RowDataPacket & { has_author: number; has_kdc: number; cnt: number })[]>(
+            `SELECT (author_id IS NOT NULL) AS has_author,
+                    (kdc_code IS NOT NULL) AS has_kdc,
+                    COUNT(*) AS cnt
+             FROM communities
+             GROUP BY (author_id IS NOT NULL), (kdc_code IS NOT NULL)`
+          ),
+          connection.query<RowDataPacket[]>('SELECT * FROM communities ORDER BY community_id ASC LIMIT 100'),
+        ]);
+
+      communitySchema = {
+        accessible: true,
+        columns: cColRows.map((r) => ({
+          tableName: String(r.table_name),
+          columnName: String(r.column_name),
+          columnType: String(r.column_type),
+          charMaxLen: r.char_max_len !== null ? Number(r.char_max_len) : null,
+          isNullable: String(r.is_nullable),
+          columnDefault: r.column_default === null ? null : String(r.column_default),
+          extra: String(r.extra || ''),
+        })),
+        indexes: cIdxRows.map((r) => ({
+          tableName: String(r.table_name),
+          indexName: String(r.index_name),
+          nonUnique: Number(r.non_unique),
+          seqInIndex: Number(r.seq_in_index),
+          columnName: String(r.column_name),
+        })),
+        foreignKeys: cFkRows.map((r) => ({
+          tableName: String(r.table_name),
+          constraintName: String(r.constraint_name),
+          columnName: String(r.column_name),
+          referencedTableName: String(r.referenced_table_name),
+          referencedColumnName: String(r.referenced_column_name),
+          deleteRule: String(r.delete_rule),
+          updateRule: String(r.update_rule),
+        })),
+        counts: {
+          communities: Number(cntCom[0]?.cnt ?? 0),
+          communityMembers: Number(cntMem[0]?.cnt ?? 0),
+          posts: Number(cntPost[0]?.cnt ?? 0),
+          comments: Number(cntComment[0]?.cnt ?? 0),
+          postLikes: Number(cntLike[0]?.cnt ?? 0),
+        },
+        communityTypeBreakdown: breakdownRows.map((r) => ({
+          hasAuthor: Number(r.has_author),
+          hasKdc: Number(r.has_kdc),
+          cnt: Number(r.cnt),
+        })),
+        communitiesSample: sampleRows as Record<string, unknown>[],
+      };
+    } catch (cErr) {
+      const code =
+        cErr && typeof cErr === 'object' && 'code' in cErr
+          ? String((cErr as { code?: unknown }).code)
+          : 'COMMUNITY_SCHEMA_ERROR';
+      communitySchema = {
+        accessible: false,
+        columns: [],
+        indexes: [],
+        foreignKeys: [],
+        counts: {
+          communities: 0,
+          communityMembers: 0,
+          posts: 0,
+          comments: 0,
+          postLikes: 0,
+        },
+        communityTypeBreakdown: [],
+        communitiesSample: [],
+        errorCode: code,
+      };
+    }
+
     return {
       ok: true,
       environment: process.env.NODE_ENV || 'development',
@@ -237,8 +454,10 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
         totalAuthors: Number(authorRows[0]?.total_authors ?? 0),
         totalMembers: Number(memberRows[0]?.total_members ?? 0),
         tableCount: Number(tableRows[0]?.table_count ?? 0),
+        viewCount: Number(viewRows[0]?.table_count ?? 0),
       },
       readingLogsSchema,
+      communitySchema,
     };
   } catch (err) {
     return {

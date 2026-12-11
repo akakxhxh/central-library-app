@@ -23,7 +23,11 @@ import {
 import { MOCK_PROGRAMS } from '../data/mockData';
 import {
   fetchAuthorsApi,
+  fetchMyCommentsApi,
+  fetchMyJoinedCommunitiesApi,
+  fetchMyLikedPostsApi,
   fetchMyLoansReadOnlyApi,
+  fetchMyPostsApi,
   fetchMyReadingLogsApi,
   getFriendlyApiErrorMessage,
   getReadingSourceLabel,
@@ -40,8 +44,8 @@ import {
   LibraryCollection,
   LoanRecord,
   MemberProfile,
+  MyCommunityCommentItem,
   MyLibraryTab,
-  PostComment,
   REGISTER_AGE_GROUPS,
   ReadingLog,
 } from '../types/library';
@@ -56,6 +60,7 @@ import { PersonalizedRecommendationsPanel } from '../components/recommendations/
 interface MyLibraryPageProps {
   initialTab?: MyLibraryTab;
   currentUser: MemberProfile | null;
+  authLoading?: boolean;
   authors: Author[];
   books: Book[];
   libraries: LibraryCollection[];
@@ -68,9 +73,6 @@ interface MyLibraryPageProps {
   hasMoreSavedLibraries?: boolean;
   loadingMoreSavedLibraries?: boolean;
   onLoadMoreSavedLibraries?: () => void;
-  communities: Community[];
-  posts: CommunityPost[];
-  comments: PostComment[];
   loans: LoanRecord[];
   loansTotal?: number;
   loansActiveCount?: number;
@@ -111,6 +113,7 @@ const TAB_ITEMS: { id: MyLibraryTab; label: string }[] = [
 export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   initialTab = 'overview',
   currentUser,
+  authLoading = false,
   authors,
   books,
   libraries,
@@ -123,9 +126,6 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   hasMoreSavedLibraries = false,
   loadingMoreSavedLibraries = false,
   onLoadMoreSavedLibraries,
-  communities,
-  posts,
-  comments,
   loans,
   loansTotal,
   loansActiveCount,
@@ -177,9 +177,55 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const [logsTabError, setLogsTabError] = useState<string | null>(null);
   const [logsReloadNonce, setLogsReloadNonce] = useState(0);
 
+  // Real DB Community & Activity tabs state
+  const [myCommunitiesPage, setMyCommunitiesPage] = useState(1);
+  const [myCommunitiesResult, setMyCommunitiesResult] = useState<{
+    items: Community[];
+    total: number;
+    totalPages: number;
+  }>({ items: [], total: 0, totalPages: 1 });
+  const [loadingMyCommunities, setLoadingMyCommunities] = useState(false);
+  const [myCommunitiesError, setMyCommunitiesError] = useState<string | null>(null);
+  const [myCommunitiesReloadNonce, setMyCommunitiesReloadNonce] = useState(0);
+
+  const [myPostsPage, setMyPostsPage] = useState(1);
+  const [myPostsResult, setMyPostsResult] = useState<{
+    items: CommunityPost[];
+    total: number;
+    totalPages: number;
+  }>({ items: [], total: 0, totalPages: 1 });
+  const [loadingMyPosts, setLoadingMyPosts] = useState(false);
+  const [myPostsError, setMyPostsError] = useState<string | null>(null);
+  const [myPostsReloadNonce, setMyPostsReloadNonce] = useState(0);
+
+  const [myCommentsPage, setMyCommentsPage] = useState(1);
+  const [myCommentsResult, setMyCommentsResult] = useState<{
+    items: MyCommunityCommentItem[];
+    total: number;
+    totalPages: number;
+  }>({ items: [], total: 0, totalPages: 1 });
+  const [loadingMyComments, setLoadingMyComments] = useState(false);
+  const [myCommentsError, setMyCommentsError] = useState<string | null>(null);
+  const [myCommentsReloadNonce, setMyCommentsReloadNonce] = useState(0);
+
+  const [myLikedPage, setMyLikedPage] = useState(1);
+  const [myLikedResult, setMyLikedResult] = useState<{
+    items: CommunityPost[];
+    total: number;
+    totalPages: number;
+  }>({ items: [], total: 0, totalPages: 1 });
+  const [loadingMyLiked, setLoadingMyLiked] = useState(false);
+  const [myLikedError, setMyLikedError] = useState<string | null>(null);
+  const [myLikedReloadNonce, setMyLikedReloadNonce] = useState(0);
+
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
+
+  const handleSelectTab = (nextTab: MyLibraryTab) => {
+    setTab(nextTab);
+    onNavigate({ name: 'my-library', tab: nextTab });
+  };
 
   useEffect(() => {
     setLoansPage(1);
@@ -194,6 +240,19 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
     setPagedLogsTotalPages(1);
     setLogsTabError(null);
     setEditingAuthors(false);
+
+    setMyCommunitiesPage(1);
+    setMyCommunitiesResult({ items: [], total: 0, totalPages: 1 });
+    setMyCommunitiesError(null);
+    setMyPostsPage(1);
+    setMyPostsResult({ items: [], total: 0, totalPages: 1 });
+    setMyPostsError(null);
+    setMyCommentsPage(1);
+    setMyCommentsResult({ items: [], total: 0, totalPages: 1 });
+    setMyCommentsError(null);
+    setMyLikedPage(1);
+    setMyLikedResult({ items: [], total: 0, totalPages: 1 });
+    setMyLikedError(null);
   }, [currentUser?.memberId]);
 
   useEffect(() => {
@@ -293,6 +352,117 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
     return () => controller.abort();
   }, [editingAuthors, tab, debouncedAuthorQuery]);
 
+  useEffect(() => {
+    if (!currentUser || tab !== 'communities') return;
+    const controller = new AbortController();
+    setLoadingMyCommunities(true);
+    setMyCommunitiesError(null);
+    fetchMyJoinedCommunitiesApi({ page: myCommunitiesPage, limit: 12 }, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setMyCommunitiesResult({
+            items: res.items,
+            total: res.total,
+            totalPages: res.totalPages,
+          });
+        }
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setMyCommunitiesError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMyCommunities(false);
+      });
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, myCommunitiesPage, myCommunitiesReloadNonce]);
+
+  useEffect(() => {
+    if (!currentUser || tab !== 'activity') return;
+    const controller = new AbortController();
+    setLoadingMyPosts(true);
+    setMyPostsError(null);
+    fetchMyPostsApi({ page: myPostsPage, limit: 10 }, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setMyPostsResult({
+            items: res.items,
+            total: res.total,
+            totalPages: res.totalPages,
+          });
+        }
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setMyPostsError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMyPosts(false);
+      });
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, myPostsPage, myPostsReloadNonce]);
+
+  useEffect(() => {
+    if (!currentUser || tab !== 'activity') return;
+    const controller = new AbortController();
+    setLoadingMyComments(true);
+    setMyCommentsError(null);
+    fetchMyCommentsApi({ page: myCommentsPage, limit: 10 }, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setMyCommentsResult({
+            items: res.items,
+            total: res.total,
+            totalPages: res.totalPages,
+          });
+        }
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setMyCommentsError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMyComments(false);
+      });
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, myCommentsPage, myCommentsReloadNonce]);
+
+  useEffect(() => {
+    if (!currentUser || tab !== 'activity') return;
+    const controller = new AbortController();
+    setLoadingMyLiked(true);
+    setMyLikedError(null);
+    fetchMyLikedPostsApi({ page: myLikedPage, limit: 10 }, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setMyLikedResult({
+            items: res.items,
+            total: res.total,
+            totalPages: res.totalPages,
+          });
+        }
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setMyLikedError(getFriendlyApiErrorMessage(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingMyLiked(false);
+      });
+    return () => controller.abort();
+  }, [currentUser?.memberId, tab, myLikedPage, myLikedReloadNonce]);
+
+  if (authLoading && !currentUser) {
+    return (
+      <div className="mx-auto max-w-xl py-16 text-center space-y-3">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+        <p className="text-sm text-[#64748B] dark:text-[#A7A7A7]">
+          회원 로그인 상태를 확인하고 있습니다...
+        </p>
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center space-y-5">
@@ -359,14 +529,6 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const myLogs = readingLogs.filter((r) => r.memberId === currentUser.memberId);
   const effectiveLogsTotal = pagedLogsTotal ?? readingLogsTotal ?? myLogs.length;
   const displayedLogs = pagedLogsTotal !== null ? pagedLogs : myLogs;
-  const myCommunities = communities.filter((c) =>
-    currentUser.joinedCommunityIds.includes(c.communityId)
-  );
-  const myPosts = posts.filter((p) => p.memberId === currentUser.memberId);
-  const myComments = comments.filter(
-    (c) => c.memberId === currentUser.memberId
-  );
-  const myLikedPosts = posts.filter((p) => p.isLikedByMe);
   const myPrograms = MOCK_PROGRAMS.filter((p) =>
     currentUser.appliedProgramIds.includes(p.programId)
   );
@@ -409,7 +571,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           <button
             key={item.id}
             type="button"
-            onClick={() => setTab(item.id)}
+            onClick={() => handleSelectTab(item.id)}
             className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               tab === item.id
                 ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
@@ -436,7 +598,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               <button
                 key={kpi.label}
                 type="button"
-                onClick={() => setTab(kpi.go)}
+                onClick={() => handleSelectTab(kpi.go)}
                 className="rounded-lg bg-white border border-[#DDE4EC] p-4 text-left hover:border-[#006EB5]/40 hover:bg-[#EAF2F8]/60 transition-colors shadow-xs dark:bg-[#1A1A1A] dark:border-white/5 dark:hover:bg-[#232323]"
               >
                 <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
@@ -457,7 +619,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 </h2>
                 <button
                   type="button"
-                  onClick={() => setTab('loans')}
+                  onClick={() => handleSelectTab('loans')}
                   className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
                 >
                   전체 대출 이력 ({effectiveLoansTotal.toLocaleString()}건) →
@@ -549,7 +711,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setTab('recommendations')}
+              onClick={() => handleSelectTab('recommendations')}
               className="self-start sm:self-auto rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
             >
               맞춤형 추천 보기 →
@@ -1303,36 +1465,99 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'communities' && (
         <section className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
-            <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-              가입한 커뮤니티 ({myCommunities.length})
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                가입한 커뮤니티 ({myCommunitiesResult.total.toLocaleString()})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'communities', tab: 'directory' })}
+              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              커뮤니티 둘러보기 →
+            </button>
           </div>
-          {myCommunities.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
-              가입한 독서 커뮤니티가 없습니다.
+
+          {loadingMyCommunities ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-xs text-[#64748B]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
+              <span>가입한 커뮤니티를 불러오는 중...</span>
+            </div>
+          ) : myCommunitiesError ? (
+            <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {myCommunitiesError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setMyCommunitiesReloadNonce((n) => n + 1)}
+                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 불러오기
+              </button>
+            </div>
+          ) : myCommunitiesResult.items.length === 0 ? (
+            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center space-y-3 text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              <p>가입한 독서 커뮤니티가 아직 없습니다.</p>
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'communities', tab: 'recommended' })}
+                className="rounded-full border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#D5E7F5]"
+              >
+                맞춤형 추천 커뮤니티 보기
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-              {myCommunities.map((com) => (
-                <CommunityCard
-                  key={com.communityId}
-                  community={com}
-                  authors={authors}
-                  postCount={
-                    posts.filter((p) => p.communityId === com.communityId).length
-                  }
-                  isJoined
-                  onSelect={(id) =>
-                    onNavigate({
-                      name: 'communities',
-                      tab: 'feed',
-                      selectedCommunityId: id,
-                    })
-                  }
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+                {myCommunitiesResult.items.map((com) => (
+                  <CommunityCard
+                    key={com.communityId}
+                    community={com}
+                    authors={authors}
+                    isJoined
+                    onSelect={(id) =>
+                      onNavigate({
+                        name: 'communities',
+                        tab: 'feed',
+                        selectedCommunityId: id,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+              {myCommunitiesResult.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={myCommunitiesPage <= 1}
+                    onClick={() => setMyCommunitiesPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B]">
+                    {myCommunitiesPage} / {myCommunitiesResult.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={myCommunitiesPage >= myCommunitiesResult.totalPages}
+                    onClick={() =>
+                      setMyCommunitiesPage((p) =>
+                        Math.min(myCommunitiesResult.totalPages, p + 1)
+                      )
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -1340,106 +1565,251 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'activity' && (
         <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* My Posts */}
           <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
             <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
               <BookOpen className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
-              <span>작성한 글 ({myPosts.length})</span>
+              <span>작성한 글 ({myPostsResult.total.toLocaleString()})</span>
             </div>
-            {myPosts.length === 0 ? (
+            {loadingMyPosts ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
+                <span>불러오는 중...</span>
+              </div>
+            ) : myPostsError ? (
+              <div className="space-y-2 text-xs text-[#C62828]">
+                <p>{myPostsError}</p>
+                <button
+                  type="button"
+                  onClick={() => setMyPostsReloadNonce((n) => n + 1)}
+                  className="font-bold underline"
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : myPostsResult.items.length === 0 ? (
               <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
                 작성한 글이 없습니다.
               </p>
             ) : (
-              myPosts.map((p) => (
-                <button
-                  key={p.postId}
-                  type="button"
-                  onClick={() =>
-                    onNavigate({
-                      name: 'communities',
-                      tab: 'feed',
-                      selectedCommunityId: p.communityId,
-                      postId: p.postId,
-                    })
-                  }
-                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
-                >
-                  <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
-                    {p.title}
-                  </p>
-                  <p className="mt-0.5 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                    {p.createdAt} · 공감 {p.likeCount}
-                  </p>
-                </button>
-              ))
+              <div className="space-y-2">
+                {myPostsResult.items.map((p) => (
+                  <button
+                    key={p.postId}
+                    type="button"
+                    onClick={() =>
+                      onNavigate({
+                        name: 'communities',
+                        tab: 'feed',
+                        selectedCommunityId: p.communityId,
+                        postId: p.postId,
+                      })
+                    }
+                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                  >
+                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
+                      {p.communityName}
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                      {p.title}
+                    </p>
+                    <p className="mt-0.5 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                      {p.createdAt.slice(0, 10)} · 공감 {p.likeCount} · 댓글 {p.commentCount}
+                    </p>
+                  </button>
+                ))}
+                {myPostsResult.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-1 text-[11px]">
+                    <button
+                      type="button"
+                      disabled={myPostsPage <= 1}
+                      onClick={() => setMyPostsPage((p) => Math.max(1, p - 1))}
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      이전
+                    </button>
+                    <span className="font-mono-num text-[#64748B]">
+                      {myPostsPage} / {myPostsResult.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={myPostsPage >= myPostsResult.totalPages}
+                      onClick={() =>
+                        setMyPostsPage((p) => Math.min(myPostsResult.totalPages, p + 1))
+                      }
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      다음
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
+          {/* My Comments */}
           <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
             <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
               <MessageSquare className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
-              <span>작성한 댓글 ({myComments.length})</span>
+              <span>작성한 댓글 ({myCommentsResult.total.toLocaleString()})</span>
             </div>
-            {myComments.length === 0 ? (
+            {loadingMyComments ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
+                <span>불러오는 중...</span>
+              </div>
+            ) : myCommentsError ? (
+              <div className="space-y-2 text-xs text-[#C62828]">
+                <p>{myCommentsError}</p>
+                <button
+                  type="button"
+                  onClick={() => setMyCommentsReloadNonce((n) => n + 1)}
+                  className="font-bold underline"
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : myCommentsResult.items.length === 0 ? (
               <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
                 작성한 댓글이 없습니다.
               </p>
             ) : (
-              myComments.map((c) => (
-                <button
-                  key={c.commentId}
-                  type="button"
-                  onClick={() =>
-                    onNavigate({
-                      name: 'communities',
-                      tab: 'feed',
-                      postId: c.postId,
-                    })
-                  }
-                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
-                >
-                  <p className="text-xs text-[#212529] dark:text-[#E5E5E5] line-clamp-2">
-                    {c.content}
-                  </p>
-                  <p className="mt-1 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                    {c.createdAt}
-                  </p>
-                </button>
-              ))
+              <div className="space-y-2">
+                {myCommentsResult.items.map((c) => (
+                  <button
+                    key={c.commentId}
+                    type="button"
+                    onClick={() =>
+                      onNavigate({
+                        name: 'communities',
+                        tab: 'feed',
+                        selectedCommunityId: c.communityId,
+                        postId: c.postId,
+                      })
+                    }
+                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                  >
+                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
+                      {c.communityName} · {c.postTitle}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#212529] dark:text-[#E5E5E5] line-clamp-2">
+                      {c.content}
+                    </p>
+                    <p className="mt-1 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                      {c.createdAt.slice(0, 10)}
+                    </p>
+                  </button>
+                ))}
+                {myCommentsResult.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-1 text-[11px]">
+                    <button
+                      type="button"
+                      disabled={myCommentsPage <= 1}
+                      onClick={() => setMyCommentsPage((p) => Math.max(1, p - 1))}
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      이전
+                    </button>
+                    <span className="font-mono-num text-[#64748B]">
+                      {myCommentsPage} / {myCommentsResult.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={myCommentsPage >= myCommentsResult.totalPages}
+                      onClick={() =>
+                        setMyCommentsPage((p) =>
+                          Math.min(myCommentsResult.totalPages, p + 1)
+                        )
+                      }
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      다음
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
+          {/* My Liked Posts */}
           <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
             <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
               <Heart className="h-4 w-4 text-[#C62828] dark:text-[#C9F56A]" />
-              <span>공감한 글 ({myLikedPosts.length})</span>
+              <span>공감한 글 ({myLikedResult.total.toLocaleString()})</span>
             </div>
-            {myLikedPosts.length === 0 ? (
+            {loadingMyLiked ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
+                <span>불러오는 중...</span>
+              </div>
+            ) : myLikedError ? (
+              <div className="space-y-2 text-xs text-[#C62828]">
+                <p>{myLikedError}</p>
+                <button
+                  type="button"
+                  onClick={() => setMyLikedReloadNonce((n) => n + 1)}
+                  className="font-bold underline"
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : myLikedResult.items.length === 0 ? (
               <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
                 커뮤니티 게시글에 공감을 눌러보세요.
               </p>
             ) : (
-              myLikedPosts.map((p) => (
-                <button
-                  key={p.postId}
-                  type="button"
-                  onClick={() =>
-                    onNavigate({
-                      name: 'communities',
-                      tab: 'feed',
-                      postId: p.postId,
-                    })
-                  }
-                  className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
-                >
-                  <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
-                    {p.title}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                    {p.memberNickname}
-                  </p>
-                </button>
-              ))
+              <div className="space-y-2">
+                {myLikedResult.items.map((p) => (
+                  <button
+                    key={p.postId}
+                    type="button"
+                    onClick={() =>
+                      onNavigate({
+                        name: 'communities',
+                        tab: 'feed',
+                        selectedCommunityId: p.communityId,
+                        postId: p.postId,
+                      })
+                    }
+                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                  >
+                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
+                      {p.communityName}
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                      {p.title}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
+                      {p.memberNickname} · 공감 {p.likeCount}
+                    </p>
+                  </button>
+                ))}
+                {myLikedResult.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-1 text-[11px]">
+                    <button
+                      type="button"
+                      disabled={myLikedPage <= 1}
+                      onClick={() => setMyLikedPage((p) => Math.max(1, p - 1))}
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      이전
+                    </button>
+                    <span className="font-mono-num text-[#64748B]">
+                      {myLikedPage} / {myLikedResult.totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={myLikedPage >= myLikedResult.totalPages}
+                      onClick={() =>
+                        setMyLikedPage((p) => Math.min(myLikedResult.totalPages, p + 1))
+                      }
+                      className="font-semibold text-[#006EB5] disabled:opacity-40"
+                    >
+                      다음
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         </section>

@@ -1,4 +1,35 @@
-import { Community, CommunityPost, PostComment } from '../types/library';
+interface Community {
+  communityId: number;
+  type: 'author' | 'kdc' | 'free' | 'discussion';
+  name: string;
+  description: string;
+  authorId?: number;
+  kdcCode?: string;
+  memberCount: number;
+}
+
+interface CommunityPost {
+  postId: number;
+  communityId: number;
+  memberId: number;
+  memberNickname: string;
+  boardTag: string;
+  title: string;
+  content: string;
+  recommendedBookId?: number;
+  likeCount: number;
+  createdAt: string;
+  isLikedByMe?: boolean;
+}
+
+interface PostComment {
+  commentId: number;
+  postId: number;
+  memberId: number;
+  memberNickname: string;
+  content: string;
+  createdAt: string;
+}
 
 export const MOCK_COMMUNITIES: Community[] = [
   {

@@ -14,29 +14,55 @@ export const CommunityCover: React.FC<CommunityCoverProps> = ({
   author,
   className = '',
 }) => {
-  if (community.type === 'author' && author) {
+  const authorIdForAvatar = community.canonicalAuthorId ?? community.authorId;
+  const resolvedAuthor: Author | undefined =
+    author ??
+    (community.type === 'author' && authorIdForAvatar
+      ? {
+          authorId: authorIdForAvatar,
+          canonicalAuthorId: authorIdForAvatar,
+          name:
+            community.canonicalAuthorName ??
+            community.authorName ??
+            community.name.replace(/\s*독서모임$/, '').trim(),
+          primaryKdc: community.kdcCode ?? null,
+          representativeColor: community.representativeColor || '#006EB5',
+          hasVerifiedImage: false,
+          identityStatus: community.identityStatus ?? undefined,
+          bookCount: community.authorBookCount ?? undefined,
+          totalLoans: community.authorTotalLoans ?? undefined,
+          isRealData: true,
+        }
+      : undefined);
+
+  if (community.type === 'author' && resolvedAuthor) {
     return (
       <div
         className={`relative aspect-square w-full overflow-hidden rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-4 flex items-center justify-center dark:border-white/10 dark:bg-[#202020] ${className}`}
       >
         <div className="w-4/5">
-          <AuthorAvatar author={author} textClass="text-4xl" />
+          <AuthorAvatar author={resolvedAuthor} textClass="text-4xl" />
         </div>
       </div>
     );
   }
 
-  const kdcColor = community.kdcCode ? KDC_COLOR_MAP[community.kdcCode] : '#D5E7F5';
+  const bgColor = community.kdcCode
+    ? KDC_COLOR_MAP[community.kdcCode]
+    : community.representativeColor || '#D5E7F5';
   const badgeText = community.kdcCode
     ? `KDC ${community.kdcCode}`
-    : community.type === 'free'
-      ? '자유 · 서평'
-      : '토론 · Q&A';
+    : community.type === 'mixed'
+      ? '작가 · 분야'
+      : '독서 커뮤니티';
+  const mainLabel =
+    community.kdcCode ||
+    (community.type === 'mixed' ? 'MIXED' : 'BOOK');
 
   return (
     <div
       className={`relative aspect-square w-full overflow-hidden rounded-lg border border-black/10 p-4 flex flex-col justify-between select-none ${className}`}
-      style={{ backgroundColor: kdcColor }}
+      style={{ backgroundColor: bgColor }}
     >
       <svg
         viewBox="0 0 160 160"
@@ -58,7 +84,7 @@ export const CommunityCover: React.FC<CommunityCoverProps> = ({
 
       <div className="relative z-10 text-[#111111]">
         <p className="font-mono-num text-2xl font-extrabold tracking-tight">
-          {community.kdcCode || (community.type === 'free' ? 'OPEN' : 'TALK')}
+          {mainLabel}
         </p>
         <p className="mt-1 text-sm font-bold leading-snug line-clamp-2 break-keep">
           {community.name}

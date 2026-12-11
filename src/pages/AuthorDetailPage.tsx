@@ -10,6 +10,7 @@ import {
 import {
   AuthorProfileImageInfo,
   fetchAuthorDetailApi,
+  fetchCommunitiesApi,
   getFriendlyApiErrorMessage,
   isSafeExternalHttpsUrl,
 } from '../services/libraryService';
@@ -18,7 +19,6 @@ import {
   Author,
   Book,
   Community,
-  CommunityPost,
   MemberProfile,
 } from '../types/library';
 import { BookCard } from '../components/cards/BookCard';
@@ -35,8 +35,6 @@ interface AuthorDetailPageProps {
   fallbackAuthor?: Author;
   books: Book[];
   authors: Author[];
-  communities: Community[];
-  posts: CommunityPost[];
   currentUser: MemberProfile | null;
   onNavigate: (route: AppRoute) => void;
   onToggleFavoriteAuthor: (authorId: number) => void;
@@ -50,8 +48,6 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   authorId,
   fallbackAuthor,
   authors,
-  communities,
-  posts,
   currentUser,
   onNavigate,
   onToggleFavoriteAuthor,
@@ -72,11 +68,13 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
     fromAuthorId: number;
     canonicalAuthorId: number;
   } | null>(null);
+  const [relatedCommunities, setRelatedCommunities] = useState<Community[]>([]);
 
   useEffect(() => {
     setPage(1);
     setResolvedProfileImage(null);
     setRedirectMeta(null);
+    setRelatedCommunities([]);
   }, [authorId]);
 
   useEffect(() => {
@@ -114,6 +112,46 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
     return () => controller.abort();
   }, [authorId, page, reloadNonce]);
 
+  useEffect(() => {
+    const canonicalId = author?.canonicalAuthorId ?? author?.authorId ?? authorId;
+    const primaryKdc = author?.primaryKdc ?? fallbackAuthor?.primaryKdc ?? null;
+    if (!canonicalId) return;
+
+    const controller = new AbortController();
+    Promise.allSettled([
+      fetchCommunitiesApi({ authorId: canonicalId, limit: 6 }, controller.signal),
+      primaryKdc
+        ? fetchCommunitiesApi(
+            { filter: 'kdc', kdc: primaryKdc, limit: 4 },
+            controller.signal
+          )
+        : Promise.resolve({ items: [], total: 0, page: 1, limit: 4, totalPages: 1 }),
+    ]).then(([authorRes, kdcRes]) => {
+      if (controller.signal.aborted) return;
+      const merged: Community[] = [];
+      const seen = new Set<string>();
+      if (authorRes.status === 'fulfilled') {
+        for (const item of authorRes.value.items) {
+          if (!seen.has(item.communityId)) {
+            seen.add(item.communityId);
+            merged.push(item);
+          }
+        }
+      }
+      if (kdcRes.status === 'fulfilled') {
+        for (const item of kdcRes.value.items) {
+          if (!seen.has(item.communityId)) {
+            seen.add(item.communityId);
+            merged.push(item);
+          }
+        }
+      }
+      setRelatedCommunities(merged);
+    });
+
+    return () => controller.abort();
+  }, [author?.authorId, author?.canonicalAuthorId, author?.primaryKdc, authorId, currentUser?.memberId]);
+
   if (loading) {
     return <DetailPageSkeleton />;
   }
@@ -138,12 +176,6 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
       </div>
     );
   }
-
-  const relatedCommunities = communities.filter(
-    (c) =>
-      c.authorId === activeAuthor.authorId ||
-      (activeAuthor.primaryKdc && c.kdcCode === activeAuthor.primaryKdc)
-  );
 
   const canonicalActiveAuthorId =
     activeAuthor.canonicalAuthorId ?? activeAuthor.authorId;
@@ -530,11 +562,11 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
         </section>
       )}
 
-      {/* Related Communities (Demo) */}
+      {/* Related Communities (Real TiDB Cloud) */}
       {relatedCommunities.length > 0 && (
         <section>
           <h2 className="mb-4 text-xl font-bold text-[#183B60] dark:text-[#F5F5F5]">
-            관련 독서 커뮤니티 (시연)
+            관련 독서 커뮤니티
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
             {relatedCommunities.map((com) => (
@@ -542,10 +574,6 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                 key={com.communityId}
                 community={com}
                 authors={authors}
-                postCount={
-                  posts.filter((p) => p.communityId === com.communityId).length
-                }
-                isJoined={currentUser?.joinedCommunityIds.includes(com.communityId)}
                 onSelect={(id) =>
                   onNavigate({
                     name: 'communities',

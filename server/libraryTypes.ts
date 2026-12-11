@@ -295,4 +295,151 @@ export interface ApiPaginatedLibrariesResponse {
   totalPages: number;
 }
 
+export type CommunityType = 'author' | 'kdc' | 'mixed' | 'general';
+
+export interface ApiCommunity {
+  communityId: string;
+  communityName: string;
+  description: string | null;
+  communityType: CommunityType;
+  authorId: number | null;
+  canonicalAuthorId: number | null;
+  canonicalAuthorName: string | null;
+  authorName: string | null;
+  authorityId: number | null;
+  identityStatus: AuthorIdentityStatus | null;
+  authorBookCount: number | null;
+  authorTotalLoans: number | null;
+  kdcCode: UiKdcCode | null;
+  kdcRawCode: string | null;
+  kdcName: string | null;
+  representativeColor: string;
+  memberCount: number;
+  postCount: number;
+  latestActivityAt: string;
+  createdAt: string;
+  isJoinedByMe: boolean;
+  recommendationScore?: number;
+  recommendationReasons?: string[];
+}
+
+export interface ApiPaginatedCommunitiesResponse {
+  items: ApiCommunity[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  totalJoinedCount?: number;
+}
+
+export interface ApiCommunityDetailResponse {
+  community: ApiCommunity;
+  author: ApiAuthor | null;
+  popularKdcBooks: ApiBook[];
+}
+
+export interface ApiCommunityRecommendationItem {
+  community: ApiCommunity;
+  recommendationScore: number;
+  factorScores: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  reasons: string[];
+  primaryReason: string;
+}
+
+export interface ApiCommunityRecommendationsResponse {
+  items: ApiCommunityRecommendationItem[];
+  activeWeights: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  baseWeights: {
+    favoriteAuthor: number;
+    preferredKdc: number;
+    readAuthor: number;
+    popularity: number;
+  };
+  profileSummary: {
+    favoriteAuthorCount: number;
+    readBookCount: number;
+    topGenres: { kdcCode: UiKdcCode; kdcName: string; count: number; share: number }[];
+    hasPersonalizedSignals: boolean;
+  };
+  algorithmNote: string;
+}
+
+export interface ApiCommunityPost {
+  postId: string;
+  communityId: string;
+  communityName: string;
+  communityType: CommunityType;
+  communityKdcCode: UiKdcCode | null;
+  communityAuthorId: number | null;
+  memberId: number;
+  authorNickname: string;
+  isOwner: boolean;
+  isDemoVirtualUser: boolean;
+  title: string;
+  content: string;
+  recommendedIsbn: string | null;
+  recommendedBook: ApiBook | null;
+  likeCount: number;
+  commentCount: number;
+  isLikedByMe: boolean;
+  createdAt: string;
+}
+
+export interface ApiPaginatedPostsResponse {
+  items: ApiCommunityPost[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ApiPostDetailResponse {
+  post: ApiCommunityPost;
+  community: ApiCommunity;
+}
+
+export interface ApiPostComment {
+  commentId: string;
+  postId: string;
+  memberId: number;
+  authorNickname: string;
+  isOwner: boolean;
+  isDemoVirtualUser: boolean;
+  content: string;
+  createdAt: string;
+}
+
+export interface ApiPaginatedCommentsResponse {
+  items: ApiPostComment[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ApiMyCommentItem extends ApiPostComment {
+  postTitle: string;
+  communityId: string;
+  communityName: string;
+}
+
+export interface ApiPaginatedMyCommentsResponse {
+  items: ApiMyCommentItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+
 

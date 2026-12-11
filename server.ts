@@ -63,6 +63,30 @@ import {
   unsaveLibrary,
   updateMemberLibrary,
 } from './server/libraryCollectionsService.ts';
+import {
+  CommunityServiceError,
+  createCommunityPost,
+  createPostComment,
+  deleteCommunityPost,
+  deletePostComment,
+  deletePostLike,
+  getCommunityDetail,
+  getMemberCommunityRecommendations,
+  getPostDetail,
+  joinCommunity,
+  leaveCommunity,
+  listCommunities,
+  listCommunityPosts,
+  listMyComments,
+  listMyJoinedCommunities,
+  listMyLikedPosts,
+  listMyPosts,
+  listPostComments,
+  listPosts,
+  putPostLike,
+  updateCommunityPost,
+  updatePostComment,
+} from './server/communityService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -125,6 +149,20 @@ function sendReadingLogError(res: Response, err: unknown) {
 
 function sendLibraryCollectionError(res: Response, err: unknown) {
   if (err instanceof LibraryCollectionServiceError || err instanceof ReadingLogServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendAuthError(res, err);
+}
+
+function sendCommunityError(res: Response, err: unknown) {
+  if (err instanceof CommunityServiceError || err instanceof ReadingLogServiceError) {
     res.status(err.httpStatus).json({
       error: {
         category: err.category,
@@ -695,6 +733,451 @@ async function startServer() {
       res.status(200).json(detail);
     } catch (err) {
       sendLibraryCollectionError(res, err);
+    }
+  });
+
+  // Reading Communities, Recommendations, Posts, Comments, Likes & Member Activity
+  app.get('/api/communities', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await listCommunities(
+        {
+          filter: readStringParam(req.query.filter),
+          q: readStringParam(req.query.q),
+          kdc: readStringParam(req.query.kdc),
+          authorId: readNumberParam(req.query.authorId),
+          sort: readStringParam(req.query.sort),
+          page: readNumberParam(req.query.page),
+          limit: readNumberParam(req.query.limit),
+        },
+        viewer?.memberId ?? null
+      );
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/communities/:communityId', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await getCommunityDetail(req.params.communityId, viewer?.memberId ?? null);
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/me/communities', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMyJoinedCommunities(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/me/community-recommendations', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await getMemberCommunityRecommendations(member.memberId, {
+        limit: readNumberParam(req.query.limit),
+        includeJoined: readStringParam(req.query.includeJoined) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.post('/api/me/communities/:communityId/join', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`comm_join:${member.memberId}`, 40, 5 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '커뮤니티 가입 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await joinCommunity(member.memberId, req.params.communityId);
+      res.status(result.alreadyJoined ? 200 : 201).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.delete('/api/me/communities/:communityId/join', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`comm_leave:${member.memberId}`, 40, 5 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await leaveCommunity(member.memberId, req.params.communityId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/posts', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await listPosts(
+        {
+          communityId: readStringParam(req.query.communityId),
+          joinedOnly: readStringParam(req.query.joinedOnly) === 'true',
+          q: readStringParam(req.query.q),
+          sort: readStringParam(req.query.sort),
+          page: readNumberParam(req.query.page),
+          limit: readNumberParam(req.query.limit),
+        },
+        viewer?.memberId ?? null
+      );
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/posts/:postId', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await getPostDetail(req.params.postId, viewer?.memberId ?? null);
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/communities/:communityId/posts', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await listCommunityPosts(
+        req.params.communityId,
+        {
+          q: readStringParam(req.query.q),
+          sort: readStringParam(req.query.sort),
+          page: readNumberParam(req.query.page),
+          limit: readNumberParam(req.query.limit),
+        },
+        viewer?.memberId ?? null
+      );
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.post('/api/communities/:communityId/posts', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`post_write:${member.memberId}`, 25, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '게시글 작성 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const body = assertPlainJsonBody(req);
+      const post = await createCommunityPost(member.memberId, req.params.communityId, {
+        title: body.title,
+        content: body.content,
+        recommendedIsbn: body.recommendedIsbn,
+      });
+      res.status(201).json({ post });
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.patch('/api/posts/:postId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`post_write:${member.memberId}`, 30, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '게시글 수정 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const body = assertPlainJsonBody(req);
+      const post = await updateCommunityPost(member.memberId, req.params.postId, {
+        title: body.title,
+        content: body.content,
+        recommendedIsbn: body.recommendedIsbn,
+      });
+      res.status(200).json({ post });
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.delete('/api/posts/:postId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`post_write:${member.memberId}`, 30, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '게시글 삭제 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await deleteCommunityPost(member.memberId, req.params.postId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/posts/:postId/comments', async (req, res) => {
+    try {
+      const viewer = await authenticateSessionFromRequest(req);
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
+      const data = await listPostComments(
+        req.params.postId,
+        {
+          page: readNumberParam(req.query.page),
+          limit: readNumberParam(req.query.limit),
+        },
+        viewer?.memberId ?? null
+      );
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.post('/api/posts/:postId/comments', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`comment_write:${member.memberId}`, 40, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '댓글 작성 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const body = assertPlainJsonBody(req);
+      const comment = await createPostComment(member.memberId, req.params.postId, {
+        content: body.content,
+      });
+      res.status(201).json({ comment });
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.patch('/api/comments/:commentId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`comment_write:${member.memberId}`, 40, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '댓글 수정 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const body = assertPlainJsonBody(req);
+      const comment = await updatePostComment(member.memberId, req.params.commentId, {
+        content: body.content,
+      });
+      res.status(200).json({ comment });
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.delete('/api/comments/:commentId', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`comment_write:${member.memberId}`, 40, 10 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '댓글 삭제 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await deletePostComment(member.memberId, req.params.commentId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.put('/api/posts/:postId/like', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`post_like:${member.memberId}`, 120, 5 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '공감 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await putPostLike(member.memberId, req.params.postId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.delete('/api/posts/:postId/like', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      verifyCsrfProtection(req);
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const limitCheck = checkRateLimit(`post_like:${member.memberId}`, 120, 5 * 60 * 1000);
+      if (!limitCheck.allowed) {
+        res.setHeader('Retry-After', String(limitCheck.retryAfterSec));
+        res.status(429).json({
+          error: {
+            category: '요청 제한',
+            code: 'RATE_LIMITED',
+            message: '공감 취소 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+          },
+        });
+        return;
+      }
+      const result = await deletePostLike(member.memberId, req.params.postId);
+      res.status(200).json(result);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/me/posts', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMyPosts(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/me/comments', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMyComments(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
+    }
+  });
+
+  app.get('/api/me/liked-posts', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await listMyLikedPosts(member.memberId, {
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendCommunityError(res, err);
     }
   });
 

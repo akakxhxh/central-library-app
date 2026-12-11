@@ -31,8 +31,10 @@ import {
 } from '../data/mockData';
 import {
   fetchAuthorsApi,
+  fetchCommunitiesApi,
   fetchKdcCategoriesApi,
   fetchPopularBooksApi,
+  fetchPostsApi,
   fetchPublicLibrariesApi,
   fetchRecentPublishedBooksApi,
   getFriendlyApiErrorMessage,
@@ -47,7 +49,6 @@ import {
   KdcCode,
   LibraryCollection,
   MemberProfile,
-  PostComment,
 } from '../types/library';
 import { AuthorCard } from '../components/cards/AuthorCard';
 import { BookCard } from '../components/cards/BookCard';
@@ -64,9 +65,6 @@ interface HomePageProps {
   books: Book[];
   authors: Author[];
   libraries: LibraryCollection[];
-  communities: Community[];
-  posts: CommunityPost[];
-  comments: PostComment[];
   onNavigate: (route: AppRoute) => void;
   onQuickAddLibrary: (book: Book) => void;
 }
@@ -112,9 +110,6 @@ export const HomePage: React.FC<HomePageProps> = ({
   books,
   authors,
   libraries,
-  communities,
-  posts,
-  comments,
   onNavigate,
   onQuickAddLibrary,
 }) => {
@@ -127,21 +122,26 @@ export const HomePage: React.FC<HomePageProps> = ({
   const [kdcRecommendedBooks, setKdcRecommendedBooks] = useState<Book[]>([]);
   const [popularAuthors, setPopularAuthors] = useState<Author[]>([]);
   const [publicLibraries, setPublicLibraries] = useState<LibraryCollection[]>([]);
+  const [popularCommunities, setPopularCommunities] = useState<Community[]>([]);
+  const [popularPosts, setPopularPosts] = useState<CommunityPost[]>([]);
 
   const [loadingBooks, setLoadingBooks] = useState(true);
   const [loadingCuration, setLoadingCuration] = useState(true);
   const [loadingAuthors, setLoadingAuthors] = useState(true);
   const [loadingPublicLibraries, setLoadingPublicLibraries] = useState(true);
+  const [loadingCommunityPreview, setLoadingCommunityPreview] = useState(true);
 
   const [booksError, setBooksError] = useState<string | null>(null);
   const [curationError, setCurationError] = useState<string | null>(null);
   const [authorsError, setAuthorsError] = useState<string | null>(null);
   const [publicLibrariesError, setPublicLibrariesError] = useState<string | null>(null);
+  const [communityPreviewError, setCommunityPreviewError] = useState<string | null>(null);
 
   const [booksReloadKey, setBooksReloadKey] = useState(0);
   const [curationReloadKey, setCurationReloadKey] = useState(0);
   const [authorsReloadKey, setAuthorsReloadKey] = useState(0);
   const [publicLibrariesReloadKey, setPublicLibrariesReloadKey] = useState(0);
+  const [communityReloadKey, setCommunityReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -235,16 +235,37 @@ export const HomePage: React.FC<HomePageProps> = ({
     return () => controller.abort();
   }, [publicLibrariesReloadKey]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingCommunityPreview(true);
+    setCommunityPreviewError(null);
+    Promise.all([
+      fetchCommunitiesApi({ sort: 'popular', page: 1, limit: 6 }, controller.signal),
+      fetchPostsApi({ sort: 'popular', page: 1, limit: 4 }, controller.signal),
+    ])
+      .then(([comRes, postRes]) => {
+        if (controller.signal.aborted) return;
+        setPopularCommunities(comRes.items);
+        setPopularPosts(postRes.items);
+      })
+      .catch((err) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setCommunityPreviewError(getFriendlyApiErrorMessage(err));
+        setPopularCommunities([]);
+        setPopularPosts([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingCommunityPreview(false);
+      });
+    return () => controller.abort();
+  }, [currentUser?.memberId, communityReloadKey]);
+
   const pinnedNotices = MOCK_NOTICES.filter((n) => n.isPinned).slice(0, 3);
   const latestNotices = MOCK_NOTICES.filter((n) => !n.isPinned).slice(0, 2);
   const homeNotices = [...pinnedNotices, ...latestNotices].slice(0, 5);
 
   const featuredPrograms = MOCK_PROGRAMS.filter((p) => p.status === '접수 중').slice(0, 4);
   const featuredCurations = MOCK_CURATIONS.slice(0, 4);
-
-  const popularPosts = [...posts]
-    .sort((a, b) => b.likeCount - a.likeCount)
-    .slice(0, 4);
 
   const myLibraries = currentUser
     ? libraries.filter((l) => l.ownerMemberId === currentUser.memberId)
@@ -782,37 +803,43 @@ export const HomePage: React.FC<HomePageProps> = ({
         </section>
       )}
 
-      {/* Recommended Communities & Popular Community Posts */}
+      {/* Popular Communities & Popular Community Posts */}
       <section className="space-y-6">
         <div>
           <SectionHeader
             title="독서 커뮤니티"
-            subtitle="같은 작가와 관심 분야를 읽는 독자들과 소통하세요 (시연용)"
+            subtitle="같은 작가와 관심 분야를 읽는 독자들과 소통하세요"
             onShowAll={() => onNavigate({ name: 'communities', tab: 'feed' })}
           />
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
-            {communities.slice(0, 6).map((community) => (
-              <CommunityCard
-                key={community.communityId}
-                community={community}
-                authors={authors}
-                postCount={
-                  posts.filter((p) => p.communityId === community.communityId)
-                    .length
-                }
-                isJoined={currentUser?.joinedCommunityIds.includes(
-                  community.communityId
-                )}
-                onSelect={(id) =>
-                  onNavigate({
-                    name: 'communities',
-                    tab: 'feed',
-                    selectedCommunityId: id,
-                  })
-                }
-              />
-            ))}
-          </div>
+          {loadingCommunityPreview ? (
+            <BookGridSkeleton count={6} />
+          ) : communityPreviewError ? (
+            <CatalogErrorState
+              message={communityPreviewError}
+              onRetry={() => setCommunityReloadKey((k) => k + 1)}
+            />
+          ) : popularCommunities.length === 0 ? (
+            <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+              개설된 독서 커뮤니티가 아직 없습니다.
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
+              {popularCommunities.map((community) => (
+                <CommunityCard
+                  key={community.communityId}
+                  community={community}
+                  authors={authors}
+                  onSelect={(id) =>
+                    onNavigate({
+                      name: 'communities',
+                      tab: 'feed',
+                      selectedCommunityId: id,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8]/65 p-5 dark:border-white/5 dark:bg-[#1A1A1A]">
@@ -833,15 +860,15 @@ export const HomePage: React.FC<HomePageProps> = ({
               커뮤니티 피드 보기
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {popularPosts.map((post) => {
-              const com = communities.find(
-                (c) => c.communityId === post.communityId
-              );
-              const cCount = comments.filter(
-                (c) => c.postId === post.postId
-              ).length;
-              return (
+          {popularPosts.length === 0 ? (
+            <p className="py-4 text-center text-xs text-[#64748B] dark:text-[#A7A7A7]">
+              {loadingCommunityPreview
+                ? '인기 커뮤니티 게시글을 불러오는 중...'
+                : '등록된 게시글이 아직 없습니다.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {popularPosts.map((post) => (
                 <button
                   key={post.postId}
                   type="button"
@@ -857,11 +884,11 @@ export const HomePage: React.FC<HomePageProps> = ({
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                      <span className="font-bold text-[#006EB5] dark:text-[#C9F56A]">
-                        {post.boardTag}
+                      <span className="truncate font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                        {post.communityName}
                       </span>
                       <span>·</span>
-                      <span className="truncate">{com?.name}</span>
+                      <span className="truncate">{post.memberNickname}</span>
                     </div>
                     <p className="truncate text-sm font-bold text-[#212529] dark:text-[#F5F5F5]">
                       {post.title}
@@ -873,14 +900,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="shrink-0 text-right text-[11px] font-mono-num text-[#64748B] dark:text-[#A7A7A7] space-y-1">
                     <p className="flex items-center justify-end gap-1 font-semibold text-[#C62828] dark:text-[#C9F56A]">
                       <Heart className="h-3 w-3" />
-                      {post.likeCount}
+                      {post.likeCount.toLocaleString()}
                     </p>
-                    <p>댓글 {cCount}</p>
+                    <p>댓글 {post.commentCount.toLocaleString()}</p>
                   </div>
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -987,7 +1014,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <div className="flex items-center gap-2 rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-2.5 text-[11px] text-[#183B60] dark:border-white/5 dark:bg-[#181818] dark:text-[#A7A7A7]">
         <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#C9F56A]" />
         <span>
-          도서·작가·KDC·회원·독서기록·개인서재는 실제 {BRAND_CONFIG.name} 데이터베이스와 연동되어 있으며, 운영시간·프로그램·공지·커뮤니티는 시연용 콘텐츠입니다.
+          도서·작가·KDC·회원·독서기록·개인서재·독서커뮤니티는 실제 {BRAND_CONFIG.name} 데이터베이스와 연동되어 있으며, 운영시간·프로그램·공지·커뮤니티 내 가상 이용자 글은 시연용 콘텐츠를 포함합니다.
         </span>
       </div>
     </div>
