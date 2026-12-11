@@ -131,13 +131,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={mode === 'login' ? '중앙도서관 로그인' : '중앙도서관 회원가입'}
-        className="relative w-full max-w-lg rounded-xl border border-[#DDE4EC] bg-white p-6 shadow-2xl my-auto dark:border-white/10 dark:bg-[#141414]"
+        className="relative w-full max-w-lg rounded-md border border-[#DDE4EC] bg-white p-6 shadow-xl my-auto dark:border-white/15 dark:bg-[#141414]"
       >
         <button
           type="button"
           disabled={isBusy}
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
+          className="absolute right-4 top-4 rounded-sm p-1.5 text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
           aria-label="닫기"
         >
           <X className="h-5 w-5" />
@@ -145,19 +145,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Brand Identity Header */}
         <div className="mb-4 flex items-center gap-2.5">
-          <CentralLibraryMark className="h-8 w-8" />
+          <CentralLibraryMark className="h-7 w-8" />
           <div>
             <p className="text-sm font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
               {BRAND_CONFIG.name}
             </p>
-            <p className="font-display text-[9px] font-semibold tracking-[0.16em] text-[#006EB5] dark:text-[#A7A7A7]">
+            <p className="font-display text-[9px] font-semibold tracking-[0.16em] text-[#006EB5] dark:text-[#7CC4FA]">
               {BRAND_CONFIG.englishName}
             </p>
           </div>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-[#DDE4EC] dark:border-white/10 pb-3">
+        {/* Mode Tabs (Underlined civic tab bar) */}
+        <div className="mb-5 flex items-center gap-4 border-b border-[#DDE4EC] dark:border-white/10">
           <button
             type="button"
             disabled={isBusy}
@@ -165,10 +165,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setMode('login');
               setLoginError(null);
             }}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`border-b-2 pb-2.5 px-1 text-sm font-bold transition-colors ${
               mode === 'login'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-transparent dark:hover:text-[#F5F5F5]'
+                ? 'border-[#006EB5] text-[#183B60] dark:border-[#7CC4FA] dark:text-[#7CC4FA]'
+                : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
             }`}
           >
             로그인
@@ -180,10 +180,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               setMode('signup');
               setSignupError(null);
             }}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`border-b-2 pb-2.5 px-1 text-sm font-bold transition-colors ${
               mode === 'signup'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-transparent dark:hover:text-[#F5F5F5]'
+                ? 'border-[#006EB5] text-[#183B60] dark:border-[#7CC4FA] dark:text-[#7CC4FA]'
+                : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
             }`}
           >
             회원가입
@@ -203,7 +203,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
               />
             </div>
 
@@ -219,7 +219,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   placeholder="비밀번호를 입력해 주세요"
-                  className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 pr-10 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                  className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 pr-10 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
                 />
                 <button
                   type="button"
@@ -242,7 +242,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="accent-[#006EB5] dark:accent-[#C9F56A]"
+                  className="accent-[#006EB5]"
                 />
                 <span>로그인 상태 유지</span>
               </label>
@@ -256,7 +256,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
 
             {loginError && (
-              <p className="rounded-lg border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
+              <p className="rounded-sm border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
                 {loginError}
               </p>
             )}
@@ -264,7 +264,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="submit"
               disabled={loginSubmitting}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#006EB5] py-2.5 text-sm font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-sm bg-[#006EB5] py-2.5 text-sm font-bold text-white hover:bg-[#183B60] disabled:opacity-50 transition-colors"
             >
               {loginSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>{BRAND_CONFIG.name} 로그인</span>
@@ -306,7 +306,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={signupEmail}
                 onChange={(e) => setSignupEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
               />
             </div>
 
@@ -325,7 +325,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     value={signupPassword}
                     onChange={(e) => setSignupPassword(e.target.value)}
                     placeholder="15자 이상 입력"
-                    className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 pr-9 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                    className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 pr-9 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
                   />
                   <button
                     type="button"
@@ -355,7 +355,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   value={signupPasswordConfirm}
                   onChange={(e) => setSignupPasswordConfirm(e.target.value)}
                   placeholder="비밀번호 재입력"
-                  className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                  className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
                 />
               </div>
             </div>
@@ -372,7 +372,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 placeholder="도서관에서 사용할 닉네임"
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
               />
             </div>
 
@@ -386,10 +386,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     key={group}
                     type="button"
                     onClick={() => setAgeGroup(group)}
-                    className={`rounded-full py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-sm py-1.5 text-xs font-semibold transition-colors ${
                       ageGroup === group
-                        ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                        : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                        ? 'bg-[#006EB5] text-white'
+                        : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
                     }`}
                   >
                     {group}
@@ -398,13 +398,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1.5 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3 text-xs text-[#212529] dark:border-white/10 dark:bg-[#1F1F1F] dark:text-[#D4D4D4]">
+            <div className="space-y-1.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-xs text-[#334155] dark:border-white/10 dark:bg-[#1F1F1F] dark:text-[#D4D4D4]">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={agreeTerms}
                   onChange={(e) => setAgreeTerms(e.target.checked)}
-                  className="accent-[#006EB5] dark:accent-[#C9F56A]"
+                  className="accent-[#006EB5]"
                 />
                 <span>[필수] 중앙도서관 이용약관 동의</span>
               </label>
@@ -413,27 +413,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="checkbox"
                   checked={agreePrivacy}
                   onChange={(e) => setAgreePrivacy(e.target.checked)}
-                  className="accent-[#006EB5] dark:accent-[#C9F56A]"
+                  className="accent-[#006EB5]"
                 />
                 <span>[필수] 개인정보 수집·이용 안내 동의</span>
               </label>
             </div>
 
             {signupError && (
-              <p className="rounded-lg border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
+              <p className="rounded-sm border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
                 {signupError}
               </p>
             )}
 
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="inline-flex items-center gap-1 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                <Info className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#C9F56A] shrink-0" />
+                <Info className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#7CC4FA] shrink-0" />
                 <span>안전한 암호화 인증 및 세션 저장</span>
               </span>
               <button
                 type="submit"
                 disabled={signupSubmitting}
-                className="inline-flex items-center gap-2 rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a] shrink-0"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 hover:bg-[#183B60] shrink-0 transition-colors"
               >
                 {signupSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>회원가입 완료</span>

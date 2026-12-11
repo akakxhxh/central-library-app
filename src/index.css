@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant short (@media (max-height: 840px));
+@custom-variant compact-h (@media (max-height: 700px));
 
 @layer base {
   :root {

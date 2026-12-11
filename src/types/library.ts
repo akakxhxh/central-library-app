@@ -559,6 +559,9 @@ export type MyLibraryTab =
   | 'saved'
   | 'logs'
   | 'communities'
+  | 'posts'
+  | 'comments'
+  | 'likes'
   | 'activity'
   | 'programs'
   | 'settings';
@@ -566,14 +569,15 @@ export type MyLibraryTab =
 export type AppRoute =
   | { name: 'home' }
   | { name: 'about'; section?: AboutSection }
-  | { name: 'explore'; kdc?: KdcCode; tab?: ExploreTab }
-  | { name: 'search'; query: string }
+  | { name: 'explore'; kdc?: KdcCode; tab?: ExploreTab; openDetailed?: boolean }
+  | { name: 'search'; query: string; scope?: 'all' | 'title' | 'author' | 'isbn' }
   | { name: 'curation'; tab?: CurationTab; curationId?: number }
   | { name: 'services'; section?: ServiceSection }
   | { name: 'programs'; category?: ProgramCategory | 'all'; programId?: number; view?: 'list' | 'calendar' }
   | {
       name: 'communities';
       tab?: 'feed' | 'popular' | 'latest' | 'joined' | 'directory' | 'recommended';
+      dirFilter?: 'all' | 'author' | 'kdc';
       selectedCommunityId?: string;
       postId?: string;
     }

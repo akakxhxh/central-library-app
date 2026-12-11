@@ -27,12 +27,12 @@ export const SitemapPage: React.FC<SitemapPageProps> = ({
         </p>
       </div>
 
-      {/* Structured 9-category multi-column grid */}
+      {/* Structured 6-category + policy multi-column grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {LIBRARY_MEGA_MENU.map((group) => (
           <section
             key={group.id}
-            className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10"
+            className="rounded-sm bg-white border border-[#DDE4EC] p-5 space-y-4 dark:bg-[#1A1A1A] dark:border-white/10"
           >
             <div className="flex items-center justify-between border-b border-[#DDE4EC] pb-3 dark:border-white/10">
               <button
@@ -40,10 +40,10 @@ export const SitemapPage: React.FC<SitemapPageProps> = ({
                 onClick={() => onNavigate(group.defaultRoute)}
                 className="text-left group"
               >
-                <span className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                <span className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                   {group.code}
                 </span>
-                <h2 className="text-lg font-extrabold text-[#183B60] group-hover:text-[#006EB5] dark:text-[#F5F5F5] dark:group-hover:text-[#C9F56A] transition-colors">
+                <h2 className="text-lg font-extrabold text-[#183B60] group-hover:text-[#006EB5] dark:text-[#F5F5F5] dark:group-hover:text-[#7CC4FA] transition-colors">
                   {group.label}
                 </h2>
               </button>
@@ -61,7 +61,7 @@ export const SitemapPage: React.FC<SitemapPageProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigate(item.route)}
-                          className="text-xs sm:text-sm text-[#212529] hover:text-[#006EB5] hover:underline text-left dark:text-[#E5E5E5] dark:hover:text-[#C9F56A]"
+                          className="text-xs sm:text-sm text-[#334155] hover:text-[#006EB5] hover:underline text-left dark:text-[#E5E5E5] dark:hover:text-[#7CC4FA]"
                         >
                           · {item.label}
                         </button>
@@ -75,10 +75,10 @@ export const SitemapPage: React.FC<SitemapPageProps> = ({
         ))}
 
         {/* Website Policy & Member Account Utility Card */}
-        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+        <section className="rounded-sm bg-white border border-[#DDE4EC] p-5 space-y-4 dark:bg-[#1A1A1A] dark:border-white/10">
           <div className="border-b border-[#DDE4EC] pb-3 dark:border-white/10">
-            <span className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
-              10
+            <span className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#7CC4FA]">
+              07
             </span>
             <h2 className="text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
               홈페이지 이용안내 · 회원정보
@@ -210,9 +210,9 @@ export const LegalDocPage: React.FC<LegalDocPageProps> = ({
         <span>홈으로 돌아가기</span>
       </button>
 
-      <div className="rounded-lg bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+      <div className="rounded-sm bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 dark:bg-[#1A1A1A] dark:border-white/10">
         <div className="border-b border-[#DDE4EC] pb-4 dark:border-white/10">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#7CC4FA]">
             <Info className="h-4 w-4" />
             <span>시연용 안내 문서 · 최종 업데이트 {doc.updatedAt}</span>
           </div>

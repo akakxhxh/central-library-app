@@ -171,9 +171,9 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <span>도서관 홈으로</span>
         </button>
 
-        <div className="mx-auto max-w-2xl rounded-lg border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#EAF2F8] text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
-            <AlertTriangle className="h-8 w-8" />
+        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
+            <AlertTriangle className="h-7 w-7" />
           </div>
 
           <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
@@ -188,7 +188,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
             현재 화면에는 페이지네이션된 일부 이력만 불러와진 상태이므로, 부정확한 부분 통계를 연간 독서 결산으로 표시하지 않습니다. 전체 이력 기반 연간 집계 API 연동 후 정확한 결산 리포트를 제공합니다.
           </p>
 
-          <div className="mx-auto max-w-md rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs font-mono-num text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#E5E5E5] space-y-1.5">
+          <div className="mx-auto max-w-md rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs font-mono-num text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#E5E5E5] space-y-1.5">
             <p>
               도서관 대출 이력: 불러온 {loans.length.toLocaleString()}건 / 전체 {effectiveLoansTotal.toLocaleString()}건
             </p>
@@ -201,14 +201,14 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ name: 'reading-logs' })}
-              className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
             >
               독서 기록 · 대출 내역 보기
             </button>
             <button
               type="button"
               onClick={() => onNavigate({ name: 'my-library', tab: 'overview' })}
-              className="rounded-full border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
             >
               나의 도서관으로
             </button>
@@ -231,9 +231,9 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <span>도서관 홈으로</span>
         </button>
 
-        <div className="mx-auto max-w-2xl rounded-lg border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#D5E7F5] text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
-            <BookOpen className="h-8 w-8" />
+        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
+            <BookOpen className="h-7 w-7" />
           </div>
 
           <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
@@ -257,7 +257,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenAuth('login')}
-                className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+                className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
               >
                 로그인하고 결산 보기
               </button>
@@ -265,7 +265,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'reading-logs' })}
-                className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+                className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
               >
                 독서 기록 등록하러 가기
               </button>
@@ -653,12 +653,12 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   return (
     <div className="space-y-6 pb-12">
       {/* Top Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'home' })}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#252525]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>도서관 홈</span>
@@ -677,10 +677,10 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('story')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               viewMode === 'story'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5]'
             }`}
           >
             <Play className="h-3.5 w-3.5" />
@@ -689,10 +689,10 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <button
             type="button"
             onClick={() => setViewMode('grid')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
               viewMode === 'grid'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5]'
             }`}
           >
             <LayoutGrid className="h-3.5 w-3.5" />
@@ -710,7 +710,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => setSlideIndex(idx)}
-                className="h-1.5 rounded-full overflow-hidden bg-[#DDE4EC] dark:bg-white/15"
+                className="h-1.5 rounded-none overflow-hidden bg-[#DDE4EC] dark:bg-white/15"
                 aria-label={`${idx + 1}번째 결산 카드`}
               >
                 <div
@@ -731,7 +731,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
               type="button"
               disabled={slideIndex === 0}
               onClick={() => setSlideIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] disabled:opacity-30 hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+              className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] disabled:opacity-30 hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#252525]"
             >
               <ChevronLeft className="h-4 w-4" />
               <span>이전 카드</span>
@@ -747,7 +747,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
               onClick={() =>
                 setSlideIndex((i) => Math.min(slides.length - 1, i + 1))
               }
-              className="inline-flex items-center gap-1 rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white disabled:opacity-30 hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="inline-flex items-center gap-1 rounded-sm bg-[#183B60] px-4 py-2 text-xs font-bold text-white disabled:opacity-30 hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
             >
               <span>다음 카드</span>
               <ChevronRight className="h-4 w-4" />

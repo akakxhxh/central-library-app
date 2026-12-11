@@ -135,37 +135,43 @@ export const CurationPage: React.FC<CurationPageProps> = ({
   return (
     <div className="space-y-8 pb-12">
       <div className="space-y-4">
-        <div>
-          <p className="text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
-            CURATION & RECOMMENDATIONS
+        <div className="border-b border-[#DDE4EC] pb-4 dark:border-white/10">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
+            CURATION &amp; RECOMMENDATIONS
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
             추천도서 및 사서 북큐레이션
           </h1>
-          <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
+          <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#A7A7A7]">
             중앙도서관 KDC 분야별·작가별 인기 도서와 사서가 기획한 주제별 큐레이션을 만나보세요.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                setSelectedCurationId(undefined);
-              }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                activeTab === tab.id
-                  ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                  : 'border border-[#DDE4EC] bg-[#EAF2F8] text-[#183B60] hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        <nav
+          aria-label="큐레이션 분류"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-[#DDE4EC] dark:border-white/10"
+        >
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setSelectedCurationId(undefined);
+                }}
+                className={`border-b-2 px-3.5 py-2.5 text-[13px] font-bold transition-colors whitespace-nowrap shrink-0 ${
+                  isActive
+                    ? 'border-[#006EB5] text-[#183B60] dark:border-[#C9F56A] dark:text-[#C9F56A]'
+                    : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* Curation Detail View */}
@@ -174,19 +180,19 @@ export const CurationPage: React.FC<CurationPageProps> = ({
           <button
             type="button"
             onClick={() => setSelectedCurationId(undefined)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] hover:underline dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] hover:underline dark:text-[#7CC4FA]"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>테마별 북큐레이션 12선 목록으로</span>
           </button>
 
-          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-6 sm:p-8 space-y-4 dark:border-white/10 dark:bg-[#1C1C1C]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-6 sm:p-8 space-y-4 dark:border-white/10 dark:bg-[#1C1C1C]">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
-                className="inline-block h-3 w-8 rounded-full"
+                className="inline-block h-2 w-7 rounded-[1px]"
                 style={{ backgroundColor: activeCuration.accentColor }}
               />
-              <span className="font-bold text-[#006EB5] dark:text-[#C9F56A]">
+              <span className="font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                 {activeCuration.themeTag}
               </span>
               <span className="text-[#64748B] dark:text-[#A7A7A7]">·</span>
@@ -201,11 +207,11 @@ export const CurationPage: React.FC<CurationPageProps> = ({
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
               {activeCuration.title}
             </h2>
-            <p className="text-sm text-[#212529] dark:text-[#D4D4D4] leading-relaxed max-w-3xl">
+            <p className="text-sm text-[#334155] dark:text-[#D4D4D4] leading-relaxed max-w-3xl">
               {activeCuration.summary}
             </p>
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 text-xs text-[#212529] leading-relaxed dark:border-white/5 dark:bg-[#252525] dark:text-[#E5E5E5]">
-              <p className="font-bold text-[#006EB5] dark:text-[#C9F56A] mb-1">
+            <div className="rounded-sm border border-[#DDE4EC] bg-white p-4 text-xs text-[#334155] leading-relaxed dark:border-white/10 dark:bg-[#252525] dark:text-[#E5E5E5]">
+              <p className="font-bold text-[#006EB5] dark:text-[#7CC4FA] mb-1">
                 사서 추천의 글
               </p>
               <p>{activeCuration.librarianReason}</p>
@@ -235,7 +241,7 @@ export const CurationPage: React.FC<CurationPageProps> = ({
         <>
           {activeTab === 'librarian' && (
             <section className="space-y-4">
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-4 text-xs font-medium text-[#183B60] dark:border-white/5 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-3 text-xs font-medium text-[#183B60] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
                 중앙도서관 사서가 계절, 사회적 화두, 문학적 완성도를 기준으로 엄선한 추천도서 목록입니다. (시연용 큐레이션)
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
@@ -253,7 +259,7 @@ export const CurationPage: React.FC<CurationPageProps> = ({
 
           {activeTab === 'monthly' && (
             <section className="space-y-4">
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-4 text-xs font-medium text-[#183B60] dark:border-white/5 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-3 text-xs font-medium text-[#183B60] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
                 2026년 12월 한 해를 정리하며 독서 기록이 축적된 이달의 추천도서입니다. (시연용 큐레이션)
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-4">
@@ -271,17 +277,17 @@ export const CurationPage: React.FC<CurationPageProps> = ({
 
           {activeTab === 'age' && (
             <section className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {(['전체', '어린이', '청소년', '성인', '전연령'] as const).map(
                   (age) => (
                     <button
                       key={age}
                       type="button"
                       onClick={() => setSelectedAge(age)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                      className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                         selectedAge === age
-                          ? 'bg-[#006EB5] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                          : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                          ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                          : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
                       }`}
                     >
                       {age}
@@ -304,16 +310,16 @@ export const CurationPage: React.FC<CurationPageProps> = ({
 
           {activeTab === 'kdc' && (
             <section className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {KDC_CATEGORIES.map((cat) => (
                   <button
                     key={cat.code}
                     type="button"
                     onClick={() => setSelectedKdc(cat.code)}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                    className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       selectedKdc === cat.code
-                        ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                        : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                        ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                        : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
                     }`}
                   >
                     {cat.code} {cat.name}
@@ -328,7 +334,7 @@ export const CurationPage: React.FC<CurationPageProps> = ({
                   onRetry={() => setReloadNonce((n) => n + 1)}
                 />
               ) : realKdcBooks.length === 0 ? (
-                <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+                <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
                   선택한 KDC 분류에 해당하는 도서가 없습니다.
                 </div>
               ) : (
@@ -355,15 +361,15 @@ export const CurationPage: React.FC<CurationPageProps> = ({
                   key={cur.curationId}
                   type="button"
                   onClick={() => setSelectedCurationId(cur.curationId)}
-                  className="group flex flex-col justify-between rounded-xl border border-[#DDE4EC] bg-white p-5 text-left transition-all hover:border-[#006EB5]/40 hover:bg-[#F5F7FA] hover:shadow-md dark:border-white/5 dark:bg-[#1A1A1A] dark:hover:bg-[#252525]"
+                  className="group flex flex-col justify-between rounded-sm border border-[#DDE4EC] bg-white p-5 text-left transition-colors hover:border-[#006EB5] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:hover:bg-[#252525]"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span
-                        className="inline-block h-2.5 w-10 rounded-full"
+                        className="inline-block h-2 w-8 rounded-[1px]"
                         style={{ backgroundColor: cur.accentColor }}
                       />
-                      <span className="text-[11px] font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                      <span className="text-[11px] font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                         {cur.themeTag}
                       </span>
                     </div>
@@ -373,11 +379,11 @@ export const CurationPage: React.FC<CurationPageProps> = ({
                     <p className="mt-2 text-xs text-[#64748B] dark:text-[#A7A7A7] leading-relaxed line-clamp-2">
                       {cur.summary}
                     </p>
-                    <p className="mt-2.5 text-[11px] text-[#212529] line-clamp-2 rounded-lg bg-[#EAF2F8] p-2.5 dark:bg-[#222222] dark:text-[#D4D4D4]">
+                    <p className="mt-2.5 text-[11px] text-[#334155] line-clamp-2 rounded-sm bg-[#EAF2F8] p-2.5 dark:bg-[#222222] dark:text-[#D4D4D4]">
                       “{cur.librarianReason}”
                     </p>
                   </div>
-                  <div className="mt-4 flex items-center justify-between text-xs text-[#64748B] dark:text-[#A7A7A7] pt-3 border-t border-[#DDE4EC] dark:border-white/5">
+                  <div className="mt-4 flex items-center justify-between text-xs text-[#64748B] dark:text-[#A7A7A7] pt-3 border-t border-[#DDE4EC] dark:border-white/10">
                     <span>
                       {cur.targetAudience} · {cur.monthLabel}
                     </span>

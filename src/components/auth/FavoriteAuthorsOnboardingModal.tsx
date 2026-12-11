@@ -125,12 +125,12 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
         role="dialog"
         aria-modal="true"
         aria-labelledby="favorite-authors-onboarding-title"
-        className="relative w-full max-w-3xl rounded-xl border border-[#DDE4EC] bg-white p-5 sm:p-7 shadow-2xl my-auto dark:border-white/10 dark:bg-[#141414]"
+        className="relative w-full max-w-3xl rounded-md border border-[#DDE4EC] bg-white p-5 sm:p-7 shadow-xl my-auto dark:border-white/15 dark:bg-[#141414]"
       >
         {/* Top Brand & Logout Escape */}
         <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#DDE4EC] pb-3.5 dark:border-white/10">
           <div className="flex items-center gap-2.5">
-            <CentralLibraryMark className="h-8 w-8" />
+            <CentralLibraryMark className="h-7 w-8" />
             <div>
               <p className="text-sm font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
                 {BRAND_CONFIG.name} · 선호 작가 온보딩
@@ -145,7 +145,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
             type="button"
             disabled={submitting}
             onClick={() => void onLogout()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-50 dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-50 dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
           >
             <LogOut className="h-3.5 w-3.5" />
             <span>로그아웃</span>
@@ -155,10 +155,9 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
         {/* Heading & Counter */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>맞춤형 독서 환경 설정</span>
-            </div>
+            <p className="text-xs font-bold text-[#006EB5] dark:text-[#7CC4FA]">
+              맞춤형 독서 환경 설정
+            </p>
             <h2
               id="favorite-authors-onboarding-title"
               className="mt-1 text-xl sm:text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]"
@@ -170,14 +169,14 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
             </p>
           </div>
 
-          <div className="self-start sm:self-auto rounded-lg border border-[#006EB5]/25 bg-[#EAF2F8] px-3.5 py-2 text-xs font-bold text-[#006EB5] font-mono-num dark:border-[#C9F56A]/30 dark:bg-[#222222] dark:text-[#C9F56A]">
+          <div className="self-start sm:self-auto rounded-sm border border-[#006EB5]/30 bg-[#EAF2F8] px-3.5 py-2 text-xs font-bold text-[#183B60] font-mono-num dark:border-[#7CC4FA]/30 dark:bg-[#222222] dark:text-[#7CC4FA]">
             선택한 작가 {selectedAuthors.length}/{MAX_FAVORITE_AUTHORS}
           </div>
         </div>
 
         {/* Selected Authors Summary */}
         {selectedAuthors.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-2.5 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-2.5 dark:border-white/10 dark:bg-[#1B1B1B]">
             <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#A7A7A7] px-1">
               선택됨:
             </span>
@@ -188,7 +187,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
                   key={cid}
                   type="button"
                   onClick={() => toggleAuthor(author)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#006EB5]/35 bg-white px-2.5 py-1 text-xs font-bold text-[#183B60] hover:bg-[#EAF2F8] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-[#006EB5]/40 bg-white px-2.5 py-1 text-xs font-bold text-[#183B60] hover:bg-[#EAF2F8] dark:border-[#7CC4FA]/40 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <span>{author.name}</span>
                   <X className="h-3 w-3 text-[#64748B] dark:text-[#A7A7A7]" />
@@ -199,14 +198,14 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
         )}
 
         {/* Search Input */}
-        <div className="mb-4 flex items-center gap-2 rounded-full border-2 border-[#006EB5]/35 bg-[#F5F7FA] px-4 py-2.5 focus-within:border-[#006EB5] dark:border-white/15 dark:bg-[#222222] dark:focus-within:border-[#C9F56A]">
-          <Search className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A] shrink-0" />
+        <div className="mb-4 flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 focus-within:border-[#006EB5] focus-within:bg-white dark:border-white/15 dark:bg-[#222222] dark:focus-within:border-[#7CC4FA]">
+          <Search className="h-4 w-4 text-[#006EB5] dark:text-[#7CC4FA] shrink-0" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="좋아하는 작가 이름으로 검색하세요 (예: 한강, 김영하, 무라카미 하루키)"
-            className="w-full bg-transparent text-sm text-[#212529] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+            className="w-full bg-transparent text-sm text-[#334155] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
           />
           {query && (
             <button
@@ -228,23 +227,23 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
               <span>작가 목록을 불러오는 중입니다...</span>
             </div>
           ) : fetchError ? (
-            <div className="flex h-[260px] flex-col items-center justify-center gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-6 text-center dark:border-white/10 dark:bg-[#1E1E1E]">
+            <div className="flex h-[260px] flex-col items-center justify-center gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-6 text-center dark:border-white/10 dark:bg-[#1E1E1E]">
               <p className="text-xs text-[#C62828] dark:text-[#F87171]">{fetchError}</p>
               <button
                 type="button"
                 onClick={() => setReloadNonce((n) => n + 1)}
-                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60]"
               >
                 다시 불러오기
               </button>
             </div>
           ) : authors.length === 0 ? (
-            <div className="flex h-[260px] flex-col items-center justify-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-6 text-center text-xs text-[#64748B] dark:border-white/10 dark:bg-[#1E1E1E] dark:text-[#A7A7A7]">
+            <div className="flex h-[260px] flex-col items-center justify-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-6 text-center text-xs text-[#64748B] dark:border-white/10 dark:bg-[#1E1E1E] dark:text-[#A7A7A7]">
               <p>‘{debouncedQuery}’에 해당하는 작가를 찾지 못했습니다.</p>
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+                className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#7CC4FA]"
               >
                 인기 작가 목록 보기
               </button>
@@ -261,12 +260,12 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
                     type="button"
                     disabled={limitReached}
                     onClick={() => toggleAuthor(author)}
-                    className={`relative flex flex-col items-center rounded-lg border p-3 text-center transition-colors ${
+                    className={`relative flex flex-col items-center rounded-sm border p-3 text-center transition-colors ${
                       selected
-                        ? 'border-[#006EB5] bg-[#D5E7F5] ring-2 ring-[#006EB5] dark:border-transparent dark:bg-[#2A2A2A] dark:ring-[#C9F56A]'
+                        ? 'border-[#006EB5] bg-[#EAF2F8] dark:border-[#7CC4FA] dark:bg-[#1E2A3A]'
                         : limitReached
                           ? 'border-[#DDE4EC] bg-[#F5F7FA]/60 opacity-50 cursor-not-allowed dark:border-white/5 dark:bg-[#1A1A1A]'
-                          : 'border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#202020] dark:hover:bg-[#282828]'
+                          : 'border-[#DDE4EC] bg-white hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#202020] dark:hover:bg-[#282828]'
                     }`}
                   >
                     <div className="w-14 h-14 mb-2">
@@ -279,7 +278,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
                       도서 {(author.bookCount ?? 0).toLocaleString()}종
                     </span>
                     {selected && (
-                      <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+                      <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-sm bg-[#006EB5] text-white">
                         <Check className="h-3 w-3" />
                       </span>
                     )}
@@ -291,7 +290,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
         </div>
 
         {submitError && (
-          <p className="mt-3 rounded-lg border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
+          <p className="mt-3 rounded-sm border border-[#C62828]/30 bg-[#C62828]/5 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-[#F87171]/30 dark:bg-[#F87171]/10 dark:text-[#F87171]">
             {submitError}
           </p>
         )}
@@ -302,7 +301,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
             type="button"
             disabled={submitting}
             onClick={() => void handleSkip()}
-            className="rounded-full border border-[#DDE4EC] bg-white px-5 py-2.5 text-xs font-semibold text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+            className="rounded-sm border border-[#DDE4EC] bg-white px-5 py-2.5 text-xs font-semibold text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
           >
             건너뛰기
           </button>
@@ -311,7 +310,7 @@ export const FavoriteAuthorsOnboardingModal: React.FC<
             type="button"
             disabled={submitting}
             onClick={() => void handleConfirm()}
-            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            className="inline-flex items-center justify-center gap-2 rounded-sm bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] disabled:opacity-50 transition-colors"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             <span>

@@ -143,9 +143,12 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
 
   return (
     <div className="space-y-9 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
+            PERSONAL &amp; PUBLIC LIBRARIES
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
             라이브러리
           </h1>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
@@ -156,7 +159,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
         <button
           type="button"
           onClick={onOpenCreateLibrary}
-          className="inline-flex items-center gap-2 rounded-full bg-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+          className="inline-flex items-center gap-2 rounded-sm bg-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
         >
           <Plus className="h-4 w-4" />
           <span>새 라이브러리 생성</span>
@@ -171,7 +174,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
           {loadingPersonal ? (
             <BookGridSkeleton count={4} />
           ) : myLibraries.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-6 text-sm text-[#64748B] dark:border-transparent dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-[#EAF2F8] p-6 text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
               아직 만든 서재가 없습니다. ‘새 라이브러리 생성’을 눌러 첫 번째 서재를 만들어보세요.
             </div>
           ) : (
@@ -192,7 +195,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
                     type="button"
                     disabled={loadingMoreMyLibraries}
                     onClick={onLoadMoreMyLibraries}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
                   >
                     {loadingMoreMyLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>
@@ -228,7 +231,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
                   type="button"
                   disabled={loadingMoreSavedLibraries}
                   onClick={onLoadMoreSavedLibraries}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
                 >
                   {loadingMoreSavedLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>
@@ -255,7 +258,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 w-56 sm:w-64 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#252525]">
+            <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 w-56 sm:w-64 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#252525]">
               <Search className="h-3.5 w-3.5 text-[#64748B] dark:text-[#A7A7A7]" />
               <input
                 type="text"
@@ -283,7 +286,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
                 setPage(1);
               }}
               aria-label="공개 라이브러리 정렬"
-              className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
             >
               <option value="popular">저장순</option>
               <option value="latest">최신 생성순</option>
@@ -299,7 +302,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
             onRetry={() => setReloadNonce((n) => n + 1)}
           />
         ) : publicResult.items.length === 0 ? (
-          <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
             {debouncedQuery
               ? '검색 조건에 일치하는 공개 라이브러리가 없습니다.'
               : '공개된 라이브러리가 아직 없습니다.'}
@@ -323,7 +326,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>이전</span>
@@ -335,7 +338,7 @@ export const LibrariesOverviewPage: React.FC<LibrariesOverviewPageProps> = ({
                   type="button"
                   disabled={page >= publicResult.totalPages}
                   onClick={() => setPage((p) => Math.min(publicResult.totalPages, p + 1))}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <span>다음</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -522,7 +525,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
         </button>
 
         {errorStatus === 403 ? (
-          <div className="rounded-xl border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
             <Lock className="mx-auto h-10 w-10 text-[#64748B] dark:text-[#A7A7A7]" />
             <h1 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
               비공개 라이브러리입니다
@@ -734,7 +737,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
     <div className="space-y-6 pb-12">
       {/* Library Collection Hero Header */}
       <div
-        className="relative overflow-hidden rounded-xl px-6 pt-6 pb-8 text-white shadow-sm"
+        className="relative overflow-hidden rounded-sm border border-[#DDE4EC] px-6 pt-6 pb-8 text-white dark:border-white/10"
         style={{
           background: library.accentColor
             ? `linear-gradient(135deg, ${library.accentColor} 0%, #183B60 100%)`
@@ -742,7 +745,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
         }}
       >
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#183B60]/45 via-[#183B60]/65 to-[#183B60]/90 dark:to-[#141414]/95"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#183B60]/50 via-[#183B60]/70 to-[#183B60]/95 dark:to-[#141414]/95"
           aria-hidden="true"
         />
 
@@ -750,14 +753,14 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
           <button
             type="button"
             onClick={() => onNavigate({ name: 'libraries' })}
-            className="mb-6 inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/55"
+            className="mb-6 inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/55"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>전체 라이브러리</span>
           </button>
 
           <div className="flex flex-col md:flex-row md:items-end gap-6">
-            <div className="w-44 h-44 sm:w-52 sm:h-52 shrink-0 shadow-2xl">
+            <div className="w-44 h-44 sm:w-52 sm:h-52 shrink-0">
               <LibraryCover library={library} books={books} />
             </div>
 
@@ -770,7 +773,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                 )}
                 <span>{library.isPublic ? '공개 라이브러리' : '비공개 서재'}</span>
                 {library.isDemoVirtualUser && (
-                  <span className="rounded bg-white/20 px-2 py-0.5 text-[10px]">
+                  <span className="rounded-sm bg-white/20 px-2 py-0.5 text-[10px]">
                     가상 이용자 시연 서재
                   </span>
                 )}
@@ -785,7 +788,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                     disabled={savingMeta}
                     value={draftTitle}
                     onChange={(e) => setDraftTitle(e.target.value)}
-                    className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-2 text-xl font-bold text-white focus:outline-none"
+                    className="w-full rounded-sm bg-black/50 border border-white/25 px-3 py-2 text-xl font-bold text-white focus:outline-none"
                   />
                   <textarea
                     rows={2}
@@ -794,7 +797,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                     value={draftDesc}
                     onChange={(e) => setDraftDesc(e.target.value)}
                     placeholder="서재 설명을 입력하세요 (최대 500자)"
-                    className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-1.5 text-sm text-white/90 focus:outline-none"
+                    className="w-full rounded-sm bg-black/50 border border-white/25 px-3 py-1.5 text-sm text-white/90 focus:outline-none"
                   />
                   {metaError && (
                     <p className="text-xs font-semibold text-red-200">{metaError}</p>
@@ -803,7 +806,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                     <button
                       type="submit"
                       disabled={savingMeta}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                      className="inline-flex items-center gap-1.5 rounded-sm bg-white px-4 py-1.5 text-xs font-bold text-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                     >
                       {savingMeta && <Loader2 className="h-3 w-3 animate-spin" />}
                       <span>저장</span>
@@ -812,7 +815,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                       type="button"
                       disabled={savingMeta}
                       onClick={() => setEditingMeta(false)}
-                      className="rounded-full bg-black/40 px-4 py-1.5 text-xs text-white"
+                      className="rounded-sm bg-black/40 px-4 py-1.5 text-xs text-white"
                     >
                       취소
                     </button>
@@ -849,13 +852,13 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
 
       {/* Action Controls Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {!isOwner && (
             <button
               type="button"
               disabled={togglingSave}
               onClick={() => void handleToggleSave()}
-              className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 ${
+              className={`inline-flex items-center gap-2 rounded-sm px-5 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 ${
                 isSaved
                   ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
                   : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-white/25 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
@@ -875,7 +878,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddBookPicker((prev) => !prev)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#006EB5] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+                className="inline-flex items-center gap-2 rounded-sm bg-[#006EB5] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
               >
                 <Plus className="h-4 w-4" />
                 <span>도서 추가</span>
@@ -885,7 +888,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                 type="button"
                 disabled={togglingVisibility}
                 onClick={() => void handleToggleVisibility()}
-                className="inline-flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/20 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+                className="inline-flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/20 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
               >
                 {togglingVisibility ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -905,7 +908,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                   setMetaError(null);
                   setEditingMeta(true);
                 }}
-                className="rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+                className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
               >
                 제목/설명 편집
               </button>
@@ -913,7 +916,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#C62828] hover:bg-[#C62828]/10 dark:border-white/10 dark:bg-[#252525] dark:text-red-300"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#C62828] hover:bg-[#C62828]/10 dark:border-white/15 dark:bg-[#252525] dark:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>서재 삭제</span>
@@ -925,7 +928,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#183B60] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               {copied ? (
                 <Check className="h-4 w-4 text-[#287A50] dark:text-[#C9F56A]" />
@@ -945,7 +948,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
             onChange={(e) =>
               setSortBy(e.target.value as 'default' | 'title' | 'year' | 'popular')
             }
-            className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+            className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
           >
             <option value="default">담은 순서</option>
             <option value="title">도서명순</option>
@@ -956,7 +959,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
       </div>
 
       {confirmDeleteOpen && isOwner && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#C62828]/35 bg-[#C62828]/10 px-4 py-3 text-xs dark:border-red-500/30 dark:bg-red-500/15">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#C62828]/35 bg-[#C62828]/10 px-4 py-3 text-xs dark:border-red-500/30 dark:bg-red-500/15">
           <p className="font-semibold text-[#C62828] dark:text-red-200">
             정말 이 라이브러리를 삭제하시겠습니까? 담은 도서 목록과 다른 회원의 저장 내역이 함께 삭제됩니다.
           </p>
@@ -965,7 +968,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
               type="button"
               disabled={deletingLibrary}
               onClick={() => void handleDeleteLibrary()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#C62828] px-4 py-1.5 font-bold text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#C62828] px-4 py-1.5 font-bold text-white hover:opacity-90 disabled:opacity-50"
             >
               {deletingLibrary && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>삭제 확인</span>
@@ -974,7 +977,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
               type="button"
               disabled={deletingLibrary}
               onClick={() => setConfirmDeleteOpen(false)}
-              className="rounded-full border border-[#DDE4EC] bg-white px-4 py-1.5 font-semibold text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-1.5 font-semibold text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
             >
               취소
             </button>
@@ -983,7 +986,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
       )}
 
       {actionError && (
-        <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-4 py-2.5 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+        <div className="flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-4 py-2.5 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{actionError}</span>
         </div>
@@ -991,7 +994,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
 
       {/* Owner Quick Add Book Panel (Real TiDB Search) */}
       {isOwner && showAddBookPicker && (
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 space-y-3 shadow-xs dark:border-white/10 dark:bg-[#1D1D1D]">
+        <div className="rounded-sm border border-[#DDE4EC] bg-white p-4 space-y-3 dark:border-white/10 dark:bg-[#1D1D1D]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
               중앙도서관 장서에서 도서 검색·추가
@@ -1005,7 +1008,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#252525]">
+          <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 focus-within:border-[#006EB5] dark:border-white/15 dark:bg-[#252525]">
             <Search className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
             <input
               type="text"
@@ -1045,10 +1048,10 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                     type="button"
                     disabled={alreadyIn || Boolean(addingIsbn)}
                     onClick={() => void handleAddBook(b)}
-                    className={`flex items-center justify-between rounded-md border px-3 py-2 text-left transition-colors ${
+                    className={`flex items-center justify-between rounded-sm border px-3 py-2 text-left transition-colors ${
                       alreadyIn
                         ? 'border-[#006EB5]/30 bg-[#EAF2F8] opacity-75 dark:border-[#C9F56A]/30 dark:bg-[#252525]'
-                        : 'border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:hover:bg-[#323232]'
+                        : 'border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:hover:bg-[#323232]'
                     }`}
                   >
                     <div className="min-w-0 pr-2">
@@ -1076,12 +1079,12 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
 
       {/* Book List Table */}
       {sortedEntries.length === 0 ? (
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+        <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
           아직 이 라이브러리에 담긴 도서가 없습니다.
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="overflow-x-auto rounded-lg border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
+          <div className="overflow-x-auto rounded-sm border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DDE4EC] text-xs font-semibold text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
@@ -1149,7 +1152,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                                   title="위로 이동"
                                   disabled={idx === 0 || reordering}
                                   onClick={() => void handleMoveBook(idx, -1)}
-                                  className="rounded-full p-1 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-30 dark:text-[#A7A7A7] dark:hover:bg-white/10"
+                                  className="rounded-sm p-1 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-30 dark:text-[#A7A7A7] dark:hover:bg-white/10"
                                 >
                                   <ArrowUp className="h-3.5 w-3.5" />
                                 </button>
@@ -1158,7 +1161,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                                   title="아래로 이동"
                                   disabled={idx === sortedEntries.length - 1 || reordering}
                                   onClick={() => void handleMoveBook(idx, 1)}
-                                  className="rounded-full p-1 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-30 dark:text-[#A7A7A7] dark:hover:bg-white/10"
+                                  className="rounded-sm p-1 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-30 dark:text-[#A7A7A7] dark:hover:bg-white/10"
                                 >
                                   <ArrowDown className="h-3.5 w-3.5" />
                                 </button>
@@ -1169,7 +1172,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                               title="서재에서 제거"
                               disabled={isRemoving}
                               onClick={() => void handleRemoveBook(book)}
-                              className="rounded-full p-1.5 text-[#64748B] hover:bg-[#C62828]/10 hover:text-[#C62828] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
+                              className="rounded-sm p-1.5 text-[#64748B] hover:bg-[#C62828]/10 hover:text-[#C62828] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
                             >
                               {isRemoving ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1193,7 +1196,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                 type="button"
                 disabled={bookPage <= 1}
                 onClick={() => setBookPage((p) => Math.max(1, p - 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>이전</span>
@@ -1205,7 +1208,7 @@ export const LibraryDetailPage: React.FC<LibraryDetailPageProps> = ({
                 type="button"
                 disabled={bookPage >= totalBookPages}
                 onClick={() => setBookPage((p) => Math.min(totalBookPages, p + 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <span>다음</span>
                 <ChevronRight className="h-3.5 w-3.5" />

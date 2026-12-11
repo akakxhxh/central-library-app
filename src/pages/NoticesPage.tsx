@@ -123,19 +123,29 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
   return (
     <div className="space-y-7 pb-12">
       <div className="space-y-4">
-        <div>
-          <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
-            NOTICES &amp; SUPPORT
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
-            안내 및 소식
-          </h1>
-          <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
-            중앙도서관 공지사항, 휴관일·행사 소식, 자주 묻는 질문(FAQ) 및 이용자 문의를 제공합니다.
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#C9F56A]">
+              NOTICES &amp; SUPPORT
+            </p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
+              안내 및 소식
+            </h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              중앙도서관 공지사항, 휴관일·행사 소식, 자주 묻는 질문(FAQ) 및 이용자 문의를 제공합니다.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'programs', view: 'calendar' })}
+            className="self-start sm:self-auto rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#252525] whitespace-nowrap shrink-0"
+          >
+            도서관 운영 일정(달력) →
+          </button>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <nav className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-[#DDE4EC] dark:border-white/10">
           {(
             [
               { id: 'notices', label: '공지사항 (25)' },
@@ -159,23 +169,16 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                 else setCategoryFilter('전체');
                 setPage(1);
               }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`border-b-2 -mb-[1px] py-2.5 text-xs sm:text-sm transition-colors whitespace-nowrap ${
                 tab === item.id
-                  ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                  : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                  ? 'border-[#006EB5] font-bold text-[#183B60] dark:border-[#C9F56A] dark:text-[#C9F56A]'
+                  : 'border-transparent font-medium text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
               }`}
             >
               {item.label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'programs', view: 'calendar' })}
-            className="rounded-full border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-1.5 text-xs font-semibold text-[#183B60] hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232] whitespace-nowrap shrink-0"
-          >
-            도서관 운영 일정(달력) →
-          </button>
-        </div>
+        </nav>
       </div>
 
       {tab === 'faq' ? (
@@ -196,10 +199,10 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setFaqCategory(cat)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors ${
                     faqCategory === cat
                       ? 'bg-[#183B60] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
                   }`}
                 >
                   {cat}
@@ -207,7 +210,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-2 sm:w-64 focus-within:border-[#006EB5] dark:border-transparent dark:bg-[#202020]">
+            <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 sm:w-64 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#1A1A1A]">
               <Search className="h-3.5 w-3.5 text-[#64748B] dark:text-[#A7A7A7]" />
               <input
                 type="text"
@@ -219,21 +222,18 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:bg-[#1A1A1A] dark:border-white/10 dark:divide-white/5">
             {filteredFaqs.map((faq) => {
               const isOpen = openFaqId === faq.faqId;
               return (
-                <div
-                  key={faq.faqId}
-                  className="rounded-lg bg-white border border-[#DDE4EC] overflow-hidden shadow-xs dark:bg-[#1A1A1A] dark:border-white/5"
-                >
+                <div key={faq.faqId}>
                   <button
                     type="button"
                     onClick={() => setOpenFaqId(isOpen ? null : faq.faqId)}
                     className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="rounded bg-[#D5E7F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A] shrink-0">
+                      <span className="rounded-sm bg-[#EAF2F8] border border-[#DDE4EC] px-2 py-0.5 text-[11px] font-semibold text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A] shrink-0">
                         {faq.category}
                       </span>
                       <span className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -257,8 +257,8 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
           </div>
         </section>
       ) : tab === 'inquiry' || tab === 'wish' ? (
-        <section className="max-w-3xl rounded-lg bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-5 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div>
+        <section className="max-w-3xl border border-[#DDE4EC] bg-white p-6 sm:p-8 space-y-5 dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="border-b border-[#DDE4EC] pb-4 dark:border-white/10">
             <h2 className="text-xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
               {tab === 'inquiry'
                 ? '1:1 도서관 이용 문의 (시연)'
@@ -272,7 +272,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
           </div>
 
           {inquirySent && (
-            <div className="flex items-center gap-2 rounded-lg bg-[#287A50]/10 border border-[#287A50]/40 p-4 text-xs font-semibold text-[#287A50] dark:bg-[#C9F56A]/15 dark:border-[#C9F56A]/40 dark:text-[#C9F56A]">
+            <div className="flex items-center gap-2 rounded-sm bg-[#287A50]/10 border border-[#287A50]/40 p-4 text-xs font-semibold text-[#287A50] dark:bg-[#C9F56A]/15 dark:border-[#C9F56A]/40 dark:text-[#C9F56A]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>
                 의견이 시연 화면에서 정상 접수 처리되었습니다. 실제 기관 답변 연동은 추후 서버 연결 시 제공됩니다.
@@ -291,7 +291,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                 value={inquiryTitle}
                 onChange={(e) => setInquiryTitle(e.target.value)}
                 placeholder="문의 또는 제안 제목을 입력하세요"
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#222222] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
               />
             </div>
             <div>
@@ -304,7 +304,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                 value={inquiryBody}
                 onChange={(e) => setInquiryBody(e.target.value)}
                 placeholder="구체적인 내용을 작성해주세요."
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#222222] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
               />
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -313,7 +313,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
               </span>
               <button
                 type="submit"
-                className="rounded-full bg-[#006EB5] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+                className="rounded-sm bg-[#183B60] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
               >
                 제출하기 (시연)
               </button>
@@ -332,16 +332,16 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
             <span>공지사항 목록으로</span>
           </button>
 
-          <article className="rounded-lg bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <article className="border border-[#DDE4EC] bg-white p-6 sm:p-8 space-y-6 dark:bg-[#1A1A1A] dark:border-white/10">
             <div className="space-y-2 border-b border-[#DDE4EC] pb-5 dark:border-white/10">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 {selectedNotice.isPinned && (
-                  <span className="inline-flex items-center gap-1 rounded bg-[#006EB5] px-2 py-0.5 font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-[#183B60] px-2 py-0.5 font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
                     <Pin className="h-3 w-3" />
                     중요 공지
                   </span>
                 )}
-                <span className="rounded bg-[#D5E7F5] px-2.5 py-0.5 font-semibold text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
+                <span className="rounded-sm bg-[#EAF2F8] border border-[#DDE4EC] px-2 py-0.5 font-semibold text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
                   {selectedNotice.category}
                 </span>
                 <span className="text-[#64748B] dark:text-[#A7A7A7]">
@@ -367,7 +367,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
               ))}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-5 text-xs dark:border-transparent dark:bg-[#222222]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 text-xs dark:border-white/10 dark:bg-[#222222]">
               <div>
                 <p className="text-[#64748B] dark:text-[#A7A7A7]">운영/적용 기간</p>
                 <p className="mt-0.5 font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -394,7 +394,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-4 space-y-1 text-xs text-[#212529]/85 dark:border-transparent dark:bg-[#202020] dark:text-[#A7A7A7]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 text-xs text-[#212529]/85 dark:border-white/10 dark:bg-[#202020] dark:text-[#A7A7A7]">
               <p className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
                 유의사항 (시연 안내)
               </p>
@@ -456,10 +456,10 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                     setCategoryFilter(cat);
                     setPage(1);
                   }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors ${
                     categoryFilter === cat
                       ? 'bg-[#183B60] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
                   }`}
                 >
                   {cat}
@@ -468,7 +468,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 focus-within:border-[#006EB5] dark:border-transparent dark:bg-[#202020]">
+              <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#1A1A1A]">
                 <Search className="h-3.5 w-3.5 text-[#64748B] dark:text-[#A7A7A7]" />
                 <input
                   type="text"
@@ -486,24 +486,24 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                 onClick={() =>
                   setSortBy((prev) => (prev === 'latest' ? 'views' : 'latest'))
                 }
-                className="rounded-full border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#D4D4D4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
+                className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#D4D4D4] dark:hover:bg-[#2F2F2F] whitespace-nowrap"
               >
                 {sortBy === 'latest' ? '최신순' : '조회순'}
               </button>
             </div>
           </div>
 
-          <div className="rounded-lg bg-white border border-[#DDE4EC] divide-y divide-[#DDE4EC] shadow-xs dark:bg-[#1A1A1A] dark:border-white/10 dark:divide-white/5">
+          <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:bg-[#1A1A1A] dark:border-white/10 dark:divide-white/5">
             {pagedNotices.map((notice) => (
               <button
                 key={notice.noticeId}
                 type="button"
                 onClick={() => setSelectedNoticeId(notice.noticeId)}
-                className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 text-left transition-colors hover:bg-[#EAF2F8]/60 dark:hover:bg-[#232323]"
+                className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3.5 text-left transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#232323]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {notice.isPinned ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-[#006EB5] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808] shrink-0">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-[#183B60] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808] shrink-0">
                       <Pin className="h-3 w-3" />
                       공지
                     </span>
@@ -512,7 +512,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                       {notice.noticeId}
                     </span>
                   )}
-                  <span className="rounded bg-[#D5E7F5] px-2 py-0.5 text-[11px] font-semibold text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A] shrink-0">
+                  <span className="rounded-sm bg-[#EAF2F8] border border-[#DDE4EC] px-2 py-0.5 text-[11px] font-semibold text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A] shrink-0">
                     {notice.category}
                   </span>
                   <span className="truncate text-sm font-semibold text-[#183B60] dark:text-[#F5F5F5]">
@@ -537,10 +537,10 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
                   key={p}
                   type="button"
                   onClick={() => setPage(p)}
-                  className={`h-8 w-8 rounded-full font-mono-num text-xs font-bold ${
+                  className={`h-8 w-8 rounded-sm font-mono-num text-xs font-bold ${
                     p === page
-                      ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
+                      ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                      : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
                   }`}
                 >
                   {p}
@@ -549,7 +549,7 @@ export const NoticesPage: React.FC<NoticesPageProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-2.5 text-[11px] text-[#64748B] dark:border-transparent dark:bg-[#181818] dark:text-[#A7A7A7]">
+          <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-[11px] text-[#64748B] dark:border-white/10 dark:bg-[#181818] dark:text-[#A7A7A7]">
             <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#C9F56A]" />
             <span>
               게시된 공지사항 및 조회 수는 중앙도서관 웹사이트 시연을 위한 가상 콘텐츠입니다.

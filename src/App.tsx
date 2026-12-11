@@ -83,6 +83,9 @@ const VALID_MY_LIBRARY_TABS = new Set<MyLibraryTab>([
   'saved',
   'logs',
   'communities',
+  'posts',
+  'comments',
+  'likes',
   'activity',
   'programs',
   'settings',
@@ -98,6 +101,82 @@ const VALID_COMMUNITY_TABS = new Set<CommunityRouteTab>([
   'directory',
   'recommended',
 ]);
+
+function buildUrlForRoute(targetRoute: AppRoute): string {
+  if (targetRoute.name === 'library') {
+    return `/?libraryId=${encodeURIComponent(targetRoute.libraryId)}`;
+  }
+  if (
+    targetRoute.name === 'communities' &&
+    (targetRoute.postId || targetRoute.selectedCommunityId)
+  ) {
+    const params = new URLSearchParams();
+    if (targetRoute.postId) params.set('postId', targetRoute.postId);
+    if (targetRoute.selectedCommunityId) {
+      params.set('communityId', targetRoute.selectedCommunityId);
+    }
+    if (targetRoute.tab && targetRoute.tab !== 'feed') {
+      params.set('ctab', targetRoute.tab);
+    }
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'communities') {
+    const params = new URLSearchParams();
+    params.set('page', 'communities');
+    if (targetRoute.tab && targetRoute.tab !== 'feed') {
+      params.set('ctab', targetRoute.tab);
+    }
+    if (targetRoute.dirFilter && targetRoute.dirFilter !== 'all') {
+      params.set('dirFilter', targetRoute.dirFilter);
+    }
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'my-library') {
+    const params = new URLSearchParams();
+    params.set('page', 'my-library');
+    if (targetRoute.tab && targetRoute.tab !== 'overview') {
+      params.set('mltab', targetRoute.tab);
+    }
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'reading-logs') return '/?page=reading-logs';
+  if (targetRoute.name === 'wrapped') return '/?page=wrapped';
+  if (targetRoute.name === 'libraries') return '/?page=libraries';
+  if (targetRoute.name === 'services') {
+    const params = new URLSearchParams({ page: 'services' });
+    if (targetRoute.section) params.set('section', targetRoute.section);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'about') {
+    const params = new URLSearchParams({ page: 'about' });
+    if (targetRoute.section) params.set('section', targetRoute.section);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'notices') {
+    const params = new URLSearchParams({ page: 'notices' });
+    if (targetRoute.tab) params.set('ntab', targetRoute.tab);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'curation') {
+    const params = new URLSearchParams({ page: 'curation' });
+    if (targetRoute.tab) params.set('curtab', targetRoute.tab);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'programs') {
+    const params = new URLSearchParams({ page: 'programs' });
+    if (targetRoute.view) params.set('view', targetRoute.view);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'explore') {
+    const params = new URLSearchParams({ page: 'explore' });
+    if (targetRoute.tab) params.set('etab', targetRoute.tab);
+    if (targetRoute.kdc) params.set('kdc', targetRoute.kdc);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'admin') return '/?page=admin';
+  if (targetRoute.name === 'sitemap') return '/?page=sitemap';
+  return '/';
+}
 
 function parseInitialRouteFromLocation(): AppRoute {
   try {
@@ -133,9 +212,12 @@ function parseInitialRouteFromLocation(): AppRoute {
     }
     const page = params.get('page')?.trim();
     if (page === 'communities') {
+      const dirFilter = params.get('dirFilter')?.trim();
       return {
         name: 'communities',
         tab: validCommunityTab,
+        dirFilter:
+          dirFilter === 'author' || dirFilter === 'kdc' ? dirFilter : undefined,
       };
     }
     if (page === 'my-library') {
@@ -144,6 +226,40 @@ function parseInitialRouteFromLocation(): AppRoute {
         rawMlTab && VALID_MY_LIBRARY_TABS.has(rawMlTab) ? rawMlTab : 'overview';
       return { name: 'my-library', tab: validMlTab };
     }
+    if (page === 'reading-logs') return { name: 'reading-logs' };
+    if (page === 'wrapped') return { name: 'wrapped' };
+    if (page === 'libraries') return { name: 'libraries' };
+    if (page === 'services') {
+      const section = params.get('section')?.trim() as AppRoute extends { name: 'services' } ? AppRoute['section'] : never;
+      return { name: 'services', section: (section || undefined) as Extract<AppRoute, { name: 'services' }>['section'] };
+    }
+    if (page === 'about') {
+      const section = params.get('section')?.trim();
+      return { name: 'about', section: (section || undefined) as Extract<AppRoute, { name: 'about' }>['section'] };
+    }
+    if (page === 'notices') {
+      const ntab = params.get('ntab')?.trim();
+      return { name: 'notices', tab: (ntab || undefined) as Extract<AppRoute, { name: 'notices' }>['tab'] };
+    }
+    if (page === 'curation') {
+      const curtab = params.get('curtab')?.trim();
+      return { name: 'curation', tab: (curtab || undefined) as Extract<AppRoute, { name: 'curation' }>['tab'] };
+    }
+    if (page === 'programs') {
+      const view = params.get('view')?.trim();
+      return { name: 'programs', view: view === 'calendar' ? 'calendar' : view === 'list' ? 'list' : undefined };
+    }
+    if (page === 'explore') {
+      const etab = params.get('etab')?.trim();
+      const kdc = params.get('kdc')?.trim();
+      return {
+        name: 'explore',
+        tab: (etab || undefined) as Extract<AppRoute, { name: 'explore' }>['tab'],
+        kdc: (kdc || undefined) as Extract<AppRoute, { name: 'explore' }>['kdc'],
+      };
+    }
+    if (page === 'admin') return { name: 'admin' };
+    if (page === 'sitemap') return { name: 'sitemap' };
   } catch {
     // ignore URL parse error
   }
@@ -430,46 +546,29 @@ export default function App() {
     }, 2600);
   };
 
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(parseInitialRouteFromLocation());
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigate = (nextRoute: AppRoute) => {
     const isSamePageTabSwitch =
       route.name === 'my-library' && nextRoute.name === 'my-library';
     setRoute(nextRoute);
+    if (nextRoute.name === 'search') {
+      setSearchQuery(!nextRoute.scope || nextRoute.scope === 'all' ? nextRoute.query : '');
+    } else if (nextRoute.name === 'home') {
+      setSearchQuery('');
+    }
     try {
-      if (nextRoute.name === 'library') {
-        window.history.replaceState(
-          null,
-          '',
-          `/?libraryId=${encodeURIComponent(nextRoute.libraryId)}`
-        );
-      } else if (
-        nextRoute.name === 'communities' &&
-        (nextRoute.postId || nextRoute.selectedCommunityId)
-      ) {
-        const params = new URLSearchParams();
-        if (nextRoute.postId) params.set('postId', nextRoute.postId);
-        if (nextRoute.selectedCommunityId) {
-          params.set('communityId', nextRoute.selectedCommunityId);
-        }
-        if (nextRoute.tab && nextRoute.tab !== 'feed') {
-          params.set('ctab', nextRoute.tab);
-        }
-        window.history.replaceState(null, '', `/?${params.toString()}`);
-      } else if (nextRoute.name === 'communities') {
-        const params = new URLSearchParams();
-        params.set('page', 'communities');
-        if (nextRoute.tab && nextRoute.tab !== 'feed') {
-          params.set('ctab', nextRoute.tab);
-        }
-        window.history.replaceState(null, '', `/?${params.toString()}`);
-      } else if (nextRoute.name === 'my-library') {
-        const params = new URLSearchParams();
-        params.set('page', 'my-library');
-        if (nextRoute.tab && nextRoute.tab !== 'overview') {
-          params.set('mltab', nextRoute.tab);
-        }
-        window.history.replaceState(null, '', `/?${params.toString()}`);
-      } else if (window.location.search) {
-        window.history.replaceState(null, '', '/');
+      const nextUrl = buildUrlForRoute(nextRoute);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== nextUrl) {
+        window.history.pushState(null, '', nextUrl);
       }
     } catch {
       // ignore history errors
@@ -801,6 +900,7 @@ export default function App() {
             mode="explore"
             initialKdc={route.kdc}
             initialTab={route.tab}
+            initialOpenDetailed={route.openDetailed}
             query={searchQuery}
             currentUser={currentUser}
             books={books}
@@ -814,6 +914,7 @@ export default function App() {
         return (
           <ExploreAndSearchPage
             mode="search"
+            initialScope={route.scope}
             query={route.query}
             currentUser={currentUser}
             books={books}
@@ -1017,6 +1118,7 @@ export default function App() {
         return (
           <CommunitiesPage
             initialTab={route.tab}
+            initialDirFilter={route.dirFilter}
             initialCommunityId={route.selectedCommunityId}
             initialPostId={route.postId}
             currentUser={currentUser}
@@ -1109,8 +1211,14 @@ export default function App() {
     }
   };
 
+  const showDesktopSidebar =
+    route.name === 'my-library' ||
+    route.name === 'reading-logs' ||
+    route.name === 'libraries' ||
+    route.name === 'library';
+
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#F5F7FA] text-[#212529] dark:bg-[#080808] dark:text-[#F5F5F5]">
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-[#F5F7FA] text-[#334155] dark:bg-[#080808] dark:text-[#F5F5F5]">
       <TopHeader
         currentRoute={route}
         searchQuery={searchQuery}
@@ -1125,9 +1233,16 @@ export default function App() {
         onToggleMobileMenu={() => setMobileMenuOpen(true)}
       />
 
-      {/* Desktop Spotify-inspired split workspace in bright library palette */}
-      <div className="flex flex-1 min-h-0 gap-2 px-2 pb-2 pt-2">
+      {/* Conditional sidebar workspace (personal library/logs) vs full-width civic layout */}
+      <div
+        className={
+          showDesktopSidebar
+            ? 'mx-auto flex w-full max-w-[1440px] flex-1 min-h-0 gap-4 px-3 sm:px-6 py-3 short:py-2'
+            : 'flex flex-1 min-h-0 w-full'
+        }
+      >
         <LeftSidebar
+          showDesktop={showDesktopSidebar}
           currentRoute={route}
           currentUser={currentUser}
           libraries={myLibraries}
@@ -1153,11 +1268,32 @@ export default function App() {
 
         <main
           ref={mainScrollRef}
-          className="flex-1 min-w-0 overflow-y-auto library-scroll rounded-xl border border-[#DDE4EC] bg-white px-4 sm:px-6 pt-4 shadow-xs dark:border-white/5 dark:bg-[#141414]"
+          className={
+            showDesktopSidebar
+              ? 'flex-1 min-w-0 overflow-y-auto library-scroll rounded-md border border-[#DDE4EC] bg-white px-4 sm:px-6 pt-5 pb-8 dark:border-white/10 dark:bg-[#141414]'
+              : 'flex-1 min-w-0 overflow-y-auto library-scroll bg-white dark:bg-[#141414]'
+          }
         >
-          <Breadcrumbs route={route} onNavigate={navigate} />
-          {renderMainContent()}
-          <LibraryFooter onNavigate={navigate} />
+          {showDesktopSidebar ? (
+            <>
+              <Breadcrumbs route={route} onNavigate={navigate} />
+              {renderMainContent()}
+              <LibraryFooter onNavigate={navigate} />
+            </>
+          ) : route.name === 'home' ? (
+            <>
+              {renderMainContent()}
+              <LibraryFooter onNavigate={navigate} />
+            </>
+          ) : (
+            <>
+              <div className="mx-auto max-w-[1360px] px-4 sm:px-6 pt-6 pb-10">
+                <Breadcrumbs route={route} onNavigate={navigate} />
+                {renderMainContent()}
+              </div>
+              <LibraryFooter onNavigate={navigate} />
+            </>
+          )}
         </main>
       </div>
 
@@ -1212,7 +1348,7 @@ export default function App() {
 
       {/* Quiet Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-[#183B60] px-5 py-2.5 text-xs font-bold text-white shadow-xl dark:bg-[#C9F56A] dark:text-[#080808]">
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-sm border border-[#183B60]/20 bg-[#183B60] px-5 py-2.5 text-xs font-bold text-white shadow-lg dark:border-white/10 dark:bg-[#C9F56A] dark:text-[#080808]">
           {toastMessage}
         </div>
       )}

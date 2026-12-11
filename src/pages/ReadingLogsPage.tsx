@@ -239,8 +239,8 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
 
   if (!currentUser) {
     return (
-      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-[#DDE4EC] bg-white p-8 text-center shadow-xs dark:border-transparent dark:bg-[#1B1B1B]">
-        <BookOpenCheck className="h-12 w-12 text-[#006EB5] dark:text-[#C9F56A] mb-4" />
+      <div className="flex min-h-[420px] flex-col items-center justify-center rounded-sm border border-[#DDE4EC] bg-white p-8 text-center dark:border-white/10 dark:bg-[#1B1B1B]">
+        <BookOpenCheck className="h-12 w-12 text-[#006EB5] dark:text-[#7CC4FA] mb-4" />
         <h1 className="text-2xl font-bold text-[#183B60] dark:text-[#F5F5F5]">
           나의 독서 기록과 도서관 대출 내역
         </h1>
@@ -250,7 +250,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
         <button
           type="button"
           onClick={() => onOpenAuth('login')}
-          className="mt-6 rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+          className="mt-6 rounded-sm bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
         >
           로그인하고 기록 확인하기
         </button>
@@ -345,9 +345,12 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
   return (
     <div className="space-y-8 pb-12">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
+            READING LOGS &amp; LOAN HISTORY
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
             독서 기록 및 대출 내역
           </h1>
           <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
@@ -358,7 +361,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
         <button
           type="button"
           onClick={() => openCreateForm()}
-          className="inline-flex items-center gap-2 rounded-full bg-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+          className="inline-flex items-center gap-2 rounded-sm bg-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
         >
           <Plus className="h-4 w-4" />
           <span>직접 읽은 책 등록</span>
@@ -366,7 +369,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
       </div>
 
       {/* Monthly Reading Activity Chart Strip */}
-      <section className="rounded-lg border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-transparent dark:bg-[#1B1B1B]">
+      <section className="rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1B1B1B]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
             {currentYearLabel}년 월별 독서 활동 (1월 ~ 12월)
@@ -428,15 +431,15 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
       </section>
 
       {/* Tabs + Source Filter + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('logs')}
-            className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+            className={`rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               activeTab === 'logs'
-                ? 'bg-[#183B60] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
             }`}
           >
             직접 등록한 독서 기록 ({logsTotal})
@@ -444,10 +447,10 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('loans')}
-            className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+            className={`rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               activeTab === 'loans'
-                ? 'bg-[#183B60] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
             }`}
           >
             도서관 대출 기록 ({loansTotal})
@@ -461,7 +464,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                 setLogsPage(1);
               }}
               aria-label="열독 경로 필터"
-              className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-2 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-2 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
             >
               <option value="all">열독 경로 전체</option>
               <option value="personal">개인 소장·직접 읽음</option>
@@ -471,7 +474,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-2 w-full sm:w-72 focus-within:border-[#006EB5] dark:border-transparent dark:bg-[#252525]">
+        <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 w-full sm:w-72 focus-within:border-[#006EB5] dark:border-white/15 dark:bg-[#252525]">
           <Search className="h-4 w-4 text-[#64748B] dark:text-[#A7A7A7]" />
           <input
             type="text"
@@ -497,7 +500,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
       {showForm && (
         <form
           onSubmit={(e) => void handleSaveForm(e)}
-          className="rounded-lg border border-[#DDE4EC] bg-white p-5 space-y-4 shadow-xs dark:border-white/10 dark:bg-[#1D1D1D]"
+          className="rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-4 dark:border-white/10 dark:bg-[#1D1D1D]"
         >
           <div className="flex items-center justify-between">
             <div>
@@ -528,7 +531,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
               </label>
 
               {selectedBook ? (
-                <div className="flex items-center justify-between gap-3 rounded-lg border border-[#006EB5]/40 bg-[#EAF2F8] p-3 dark:border-[#C9F56A]/40 dark:bg-[#252525]">
+                <div className="flex items-center justify-between gap-3 rounded-sm border border-[#006EB5]/40 bg-[#EAF2F8] p-3 dark:border-[#C9F56A]/40 dark:bg-[#252525]">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 shrink-0">
                       <BookCover book={selectedBook} compact />
@@ -547,14 +550,14 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                     type="button"
                     disabled={submittingForm}
                     onClick={() => setSelectedBook(null)}
-                    className="shrink-0 rounded-full border border-[#DDE4EC] bg-white px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#D5E7F5] dark:border-white/10 dark:bg-[#1B1B1B] dark:text-[#F5F5F5]"
+                    className="shrink-0 rounded-sm border border-[#DDE4EC] bg-white px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#D5E7F5] dark:border-white/15 dark:bg-[#1B1B1B] dark:text-[#F5F5F5]"
                   >
                     다른 도서 선택
                   </button>
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  <div className="flex items-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#252525]">
+                  <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 focus-within:border-[#006EB5] dark:border-white/15 dark:bg-[#252525]">
                     <Search className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
                     <input
                       type="text"
@@ -595,7 +598,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                             setSelectedBook(b);
                             setFormError(null);
                           }}
-                          className="flex items-center gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-2.5 text-left hover:border-[#006EB5]/40 hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#252525] dark:hover:bg-[#303030]"
+                          className="flex items-center gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-2.5 text-left hover:border-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:hover:bg-[#303030]"
                         >
                           <div className="w-8 shrink-0">
                             <BookCover book={b} compact />
@@ -619,7 +622,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
           )}
 
           {editingLog && selectedBook && (
-            <div className="flex items-center gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-white/10 dark:bg-[#252525]">
+            <div className="flex items-center gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-white/10 dark:bg-[#252525]">
               <div className="w-9 shrink-0">
                 <BookCover book={selectedBook} compact />
               </div>
@@ -651,7 +654,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                   setReadDate(e.target.value);
                   if (formError) setFormError(null);
                 }}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm font-mono-num text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm font-mono-num text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
               />
             </div>
             <div>
@@ -665,7 +668,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                   setReadingSource(e.target.value as ReadingSource);
                   if (formError) setFormError(null);
                 }}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <option value="personal">개인 소장·직접 읽음</option>
                 <option value="borrowed">도서관 대출</option>
@@ -675,7 +678,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
           </div>
 
           {formError && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+            <div className="flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{formError}</span>
             </div>
@@ -689,14 +692,14 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                 setShowForm(false);
                 setEditingLog(null);
               }}
-              className="rounded-full px-4 py-2 text-xs text-[#64748B] hover:text-[#212529] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:border-white/15 dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={submittingForm}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-6 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               {submittingForm && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>{editingLog ? '수정 저장' : '기록 등록'}</span>
@@ -706,7 +709,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
       )}
 
       {deleteError && (
-        <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-4 py-2.5 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+        <div className="flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-4 py-2.5 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{deleteError}</span>
         </div>
@@ -720,18 +723,18 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
             <span>독서 기록을 불러오는 중...</span>
           </div>
         ) : logsError ? (
-          <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-3 dark:bg-[#1B1B1B]">
+          <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-3 dark:bg-[#1B1B1B]">
             <p className="text-sm font-medium text-[#C62828] dark:text-red-300">{logsError}</p>
             <button
               type="button"
               onClick={() => setReloadNonce((n) => n + 1)}
-              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
             >
               다시 불러오기
             </button>
           </div>
         ) : logs.length === 0 ? (
-          <div className="rounded-lg border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-transparent dark:bg-[#1B1B1B]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1B1B1B]">
             <p className="text-sm text-[#64748B] dark:text-[#A7A7A7]">
               {debouncedSearch || sourceFilter !== 'all'
                 ? '검색 또는 필터 조건에 일치하는 독서 기록이 없습니다.'
@@ -741,7 +744,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
               <button
                 type="button"
                 onClick={() => openCreateForm()}
-                className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+                className="rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
               >
                 첫 번째 독서 기록 등록하기
               </button>
@@ -760,7 +763,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                 return (
                   <div
                     key={rowId}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-[#DDE4EC] bg-white p-4 transition-colors hover:bg-[#F5F7FA] dark:border-transparent dark:bg-[#1B1B1B] dark:hover:bg-[#222222]"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-sm border border-[#DDE4EC] bg-white p-4 transition-colors hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1B1B1B] dark:hover:bg-[#222222]"
                   >
                     <div className="flex items-start gap-4 min-w-0">
                       <button
@@ -806,7 +809,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => void handleConfirmDelete(rowId)}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#C62828] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-sm bg-[#C62828] px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
                           >
                             {isDeleting && <Loader2 className="h-3 w-3 animate-spin" />}
                             <span>확인</span>
@@ -815,7 +818,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-full border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs text-[#64748B] hover:text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]"
+                            className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs text-[#64748B] hover:text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#A7A7A7]"
                           >
                             취소
                           </button>
@@ -825,7 +828,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                           <button
                             type="button"
                             onClick={() => openEditForm(log)}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+                            className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#212529] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                             <span>수정</span>
@@ -836,7 +839,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                               setDeleteError(null);
                               setConfirmDeleteId(rowId);
                             }}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#64748B] hover:bg-[#C62828]/10 hover:text-[#C62828] dark:border-transparent dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:bg-red-500/20 dark:hover:text-red-300"
+                            className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs text-[#64748B] hover:bg-[#C62828]/10 hover:text-[#C62828] dark:border-white/15 dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:bg-red-500/20 dark:hover:text-red-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>삭제</span>
@@ -855,7 +858,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                   type="button"
                   disabled={logsPage <= 1}
                   onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>이전</span>
@@ -867,7 +870,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                   type="button"
                   disabled={logsPage >= logsTotalPages}
                   onClick={() => setLogsPage((p) => Math.min(logsTotalPages, p + 1))}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <span>다음</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -882,25 +885,25 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
           <span>도서관 대출 이력을 불러오는 중...</span>
         </div>
       ) : loansError ? (
-        <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-3 dark:bg-[#1B1B1B]">
+        <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-3 dark:bg-[#1B1B1B]">
           <p className="text-sm font-medium text-[#C62828] dark:text-red-300">{loansError}</p>
           <button
             type="button"
             onClick={() => setReloadNonce((n) => n + 1)}
-            className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+            className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
           >
             다시 불러오기
           </button>
         </div>
       ) : loans.length === 0 ? (
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1B1B1B] dark:text-[#A7A7A7]">
+        <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1B1B1B] dark:text-[#A7A7A7]">
           {debouncedSearch
             ? '검색 조건에 일치하는 도서관 대출 이력이 없습니다.'
             : '도서관 대출 이력이 없습니다.'}
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="overflow-x-auto rounded-lg border border-[#DDE4EC] bg-white dark:border-transparent dark:bg-[#1B1B1B]">
+          <div className="overflow-x-auto rounded-sm border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1B1B1B]">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#DDE4EC] text-xs font-semibold text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
@@ -958,7 +961,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                             setActiveTab('logs');
                             openCreateForm(book, 'borrowed');
                           }}
-                          className="rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+                          className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
                         >
                           이 도서로 독서 기록 등록
                         </button>
@@ -976,7 +979,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                 type="button"
                 disabled={loansPage <= 1}
                 onClick={() => setLoansPage((p) => Math.max(1, p - 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>이전</span>
@@ -988,7 +991,7 @@ export const ReadingLogsPage: React.FC<ReadingLogsPageProps> = ({
                 type="button"
                 disabled={loansPage >= loansTotalPages}
                 onClick={() => setLoansPage((p) => Math.min(loansTotalPages, p + 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <span>다음</span>
                 <ChevronRight className="h-3.5 w-3.5" />

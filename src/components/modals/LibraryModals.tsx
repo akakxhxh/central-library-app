@@ -53,12 +53,12 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#183B60]/45 backdrop-blur-xs p-4 dark:bg-black/80">
-      <div className="relative w-full max-w-md rounded-xl border border-[#DDE4EC] bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#141414]">
+      <div className="relative w-full max-w-md rounded-md border border-[#DDE4EC] bg-white p-6 shadow-xl dark:border-white/15 dark:bg-[#141414]">
         <button
           type="button"
           disabled={submitting}
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
+          className="absolute right-4 top-4 rounded-sm p-1.5 text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
         >
           <X className="h-5 w-5" />
         </button>
@@ -71,7 +71,7 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
         </p>
 
         {initialBookTitle && (
-          <p className="mt-2.5 rounded-lg border border-[#006EB5]/25 bg-[#EAF2F8] px-3 py-2 text-xs font-medium text-[#183B60] dark:border-[#C9F56A]/25 dark:bg-[#222222] dark:text-[#E5E5E5]">
+          <p className="mt-2.5 rounded-sm border border-[#006EB5]/25 bg-[#EAF2F8] px-3 py-2 text-xs font-medium text-[#183B60] dark:border-[#7CC4FA]/25 dark:bg-[#222222] dark:text-[#E5E5E5]">
             생성 시 『{initialBookTitle}』 도서가 함께 등록됩니다.
           </p>
         )}
@@ -97,7 +97,7 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
                 if (errorMsg) setErrorMsg(null);
               }}
               placeholder="예: 비 오는 주말에 읽는 단편선"
-              className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+              className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
             />
           </div>
 
@@ -120,7 +120,7 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
                 if (errorMsg) setErrorMsg(null);
               }}
               placeholder="이 라이브러리에 담긴 도서들의 공통점이나 감상을 적어주세요."
-              className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:ring-[#C9F56A]"
+              className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7] dark:focus:border-[#7CC4FA]"
             />
           </div>
 
@@ -133,10 +133,10 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
                 type="button"
                 disabled={submitting}
                 onClick={() => setIsPublic(false)}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-sm py-2.5 text-xs font-semibold transition-colors ${
                   !isPublic
-                    ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
+                    ? 'bg-[#006EB5] text-white'
+                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
                 }`}
               >
                 <Lock className="h-4 w-4" />
@@ -146,10 +146,10 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
                 type="button"
                 disabled={submitting}
                 onClick={() => setIsPublic(true)}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-semibold transition-colors ${
+                className={`flex items-center justify-center gap-2 rounded-sm py-2.5 text-xs font-semibold transition-colors ${
                   isPublic
-                    ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
+                    ? 'bg-[#006EB5] text-white'
+                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
                 }`}
               >
                 <Globe className="h-4 w-4" />
@@ -159,7 +159,7 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+            <div className="flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -170,14 +170,14 @@ export const CreateLibraryModal: React.FC<CreateLibraryModalProps> = ({
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="rounded-full px-4 py-2 text-sm font-medium text-[#64748B] hover:text-[#183B60] disabled:opacity-40 dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-sm font-medium text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#1E1E1E] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={submitting || !trimmedTitle}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-6 py-2 text-sm font-bold text-white disabled:opacity-40 hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#006EB5] px-6 py-2 text-sm font-bold text-white disabled:opacity-40 hover:bg-[#183B60] transition-colors"
             >
               {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
               <span>생성하기</span>
@@ -236,11 +236,11 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#183B60]/45 backdrop-blur-xs p-4 dark:bg-black/80">
-      <div className="relative w-full max-w-md rounded-xl border border-[#DDE4EC] bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#141414]">
+      <div className="relative w-full max-w-md rounded-md border border-[#DDE4EC] bg-white p-6 shadow-xl dark:border-white/15 dark:bg-[#141414]">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
+          className="absolute right-4 top-4 rounded-sm p-1.5 text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
         >
           <X className="h-5 w-5" />
         </button>
@@ -249,12 +249,12 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
           라이브러리에 추가
         </h2>
 
-        <div className="mt-3 flex items-center gap-3 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3 dark:border-white/5 dark:bg-[#202020]">
+        <div className="mt-3 flex items-center gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-white/10 dark:bg-[#202020]">
           <div className="w-10 shrink-0">
             <BookCover book={book} compact />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[#212529] dark:text-[#F5F5F5]">
+            <p className="truncate text-sm font-bold text-[#334155] dark:text-[#F5F5F5]">
               {book.title}
             </p>
             <p className="truncate text-xs text-[#64748B] dark:text-[#A7A7A7]">
@@ -264,20 +264,20 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="mt-3 flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+          <div className="mt-3 flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="mt-4 max-h-60 space-y-1.5 overflow-y-auto library-scroll">
+        <div className="mt-4 max-h-60 divide-y divide-[#DDE4EC] overflow-y-auto library-scroll border border-[#DDE4EC] rounded-sm dark:divide-white/10 dark:border-white/10">
           {loadingLibraries ? (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B] dark:text-[#A7A7A7]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
               <span>내 서재 목록을 불러오는 중...</span>
             </div>
           ) : myLibraries.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-5 text-center text-xs text-[#64748B] dark:border-white/5 dark:bg-[#202020] dark:text-[#A7A7A7]">
+            <div className="bg-[#F5F7FA] p-5 text-center text-xs text-[#64748B] dark:bg-[#202020] dark:text-[#A7A7A7]">
               아직 만든 라이브러리가 없습니다. 아래 ‘새 라이브러리 만들기’를 눌러 첫 서재를 만들고 이 책을 담아보세요.
             </div>
           ) : (
@@ -295,10 +295,10 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
                     type="button"
                     disabled={Boolean(pendingLibId)}
                     onClick={() => void handleToggle(lib, exists)}
-                    className="flex w-full items-center justify-between rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-3 text-left transition-colors hover:bg-[#EAF2F8] disabled:opacity-60 dark:border-white/5 dark:bg-[#252525] dark:hover:bg-[#303030]"
+                    className="flex w-full items-center justify-between bg-white px-4 py-3 text-left transition-colors hover:bg-[#F5F7FA] disabled:opacity-60 dark:bg-[#1B1B1B] dark:hover:bg-[#252525]"
                   >
                     <div className="min-w-0 pr-3">
-                      <p className="truncate text-sm font-semibold text-[#212529] dark:text-[#F5F5F5]">
+                      <p className="truncate text-sm font-semibold text-[#334155] dark:text-[#F5F5F5]">
                         {lib.title}
                       </p>
                       <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
@@ -306,9 +306,9 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
                       </p>
                     </div>
                     <span
-                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-sm ${
                         exists
-                          ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                          ? 'bg-[#006EB5] text-white'
                           : 'border border-[#DDE4EC] bg-white text-transparent dark:border-white/25 dark:bg-transparent'
                       }`}
                     >
@@ -327,7 +327,7 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
                   type="button"
                   disabled={loadingMoreLibraries}
                   onClick={onLoadMoreLibraries}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#C9F56A] dark:hover:bg-[#2B2B2B]"
+                  className="flex w-full items-center justify-center gap-1.5 bg-[#F5F7FA] px-4 py-2 text-xs font-semibold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:bg-[#202020] dark:text-[#7CC4FA] dark:hover:bg-[#2B2B2B]"
                 >
                   {loadingMoreLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>
@@ -343,7 +343,7 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
           <button
             type="button"
             onClick={onOpenCreateNew}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            className="flex items-center gap-1.5 text-xs font-bold text-[#006EB5] hover:underline dark:text-[#7CC4FA]"
           >
             <Plus className="h-4 w-4" />
             <span>새 라이브러리 만들기</span>
@@ -351,7 +351,7 @@ export const AddToLibraryModal: React.FC<AddToLibraryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#F5F5F5] dark:text-[#080808]"
+            className="rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] transition-colors"
           >
             완료
           </button>

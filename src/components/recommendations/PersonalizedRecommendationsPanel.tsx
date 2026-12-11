@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Compass,
   Heart,
-  Sparkles,
   TrendingUp,
   Users,
 } from 'lucide-react';
@@ -162,8 +162,8 @@ export const PersonalizedRecommendationsPanel: React.FC<
   if (!currentUser) {
     return (
       <div className="space-y-8">
-        <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-8 sm:p-10 text-center space-y-4 dark:border-white/10 dark:bg-[#1A1A1A]">
-          <Sparkles className="h-9 w-9 text-[#006EB5] dark:text-[#C9F56A] mx-auto" />
+        <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-8 sm:p-10 text-center space-y-4 dark:border-white/10 dark:bg-[#1A1A1A]">
+          <Award className="h-9 w-9 text-[#006EB5] dark:text-[#7CC4FA] mx-auto" />
           <h2 className="text-xl font-bold text-[#183B60] dark:text-[#F5F5F5]">
             {mode === 'favorite-authors'
               ? '로그인 후 선호 작가의 신작과 대표작을 받아보세요'
@@ -176,14 +176,14 @@ export const PersonalizedRecommendationsPanel: React.FC<
             <button
               type="button"
               onClick={() => onOpenAuth('login')}
-              className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] transition-colors"
             >
               로그인하기
             </button>
             <button
               type="button"
               onClick={() => onOpenAuth('signup')}
-              className="rounded-full border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
             >
               회원가입
             </button>
@@ -240,7 +240,7 @@ export const PersonalizedRecommendationsPanel: React.FC<
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-28 animate-pulse rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] dark:border-white/5 dark:bg-[#1C1C1C]" />
+        <div className="h-28 animate-pulse rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1C1C1C]" />
         <BookGridSkeleton count={6} />
       </div>
     );
@@ -261,7 +261,7 @@ export const PersonalizedRecommendationsPanel: React.FC<
     const favSection = memberData.sections.favoriteAuthors;
     return (
       <section className="space-y-5">
-        <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-4 flex flex-wrap items-center justify-between gap-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+        <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 flex flex-wrap items-center justify-between gap-3 dark:border-white/10 dark:bg-[#1A1A1A]">
           <div>
             <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
               {favSection.title}
@@ -273,22 +273,22 @@ export const PersonalizedRecommendationsPanel: React.FC<
           <button
             type="button"
             onClick={() => onNavigate({ name: 'my-library', tab: 'authors' })}
-            className="rounded-full bg-white border border-[#DDE4EC] px-4 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#D5E7F5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+            className="rounded-sm bg-white border border-[#DDE4EC] px-4 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#7CC4FA]"
           >
             선호 작가 관리
           </button>
         </div>
 
         {!favSection.available ? (
-          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center space-y-3 dark:border-white/5 dark:bg-[#1A1A1A]">
-            <BookOpen className="h-8 w-8 text-[#006EB5] dark:text-[#C9F56A] mx-auto" />
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+            <BookOpen className="h-8 w-8 text-[#006EB5] dark:text-[#7CC4FA] mx-auto" />
             <p className="text-sm text-[#64748B] dark:text-[#A7A7A7]">
               {favSection.emptyNotice}
             </p>
             <button
               type="button"
               onClick={() => onNavigate({ name: 'my-library', tab: 'authors' })}
-              className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60]"
             >
               선호 작가 선택하기
             </button>
@@ -353,7 +353,7 @@ export const PersonalizedRecommendationsPanel: React.FC<
         </div>
 
         {!section.available ? (
-          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/5 dark:bg-[#1A1A1A]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1A1A1A]">
             <p className="text-xs sm:text-sm text-[#64748B] dark:text-[#A7A7A7]">
               {section.emptyNotice}
             </p>
@@ -361,7 +361,7 @@ export const PersonalizedRecommendationsPanel: React.FC<
               <button
                 type="button"
                 onClick={() => onNavigate(emptyAction.route)}
-                className="self-start sm:self-auto rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
+                className="self-start sm:self-auto rounded-sm bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] whitespace-nowrap shrink-0"
               >
                 {emptyAction.label}
               </button>
@@ -387,15 +387,13 @@ export const PersonalizedRecommendationsPanel: React.FC<
   return (
     <div className="space-y-9">
       {/* 1. Personalized Member Headline + Active Hybrid Weight Summary */}
-      <div className="rounded-xl border border-[#DDE4EC] bg-gradient-to-br from-[#F5F7FA] via-white to-[#EAF2F8] p-5 sm:p-6 space-y-4 shadow-xs dark:border-white/10 dark:from-[#1C1C1C] dark:via-[#181818] dark:to-[#1F2418]">
+      <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 sm:p-6 space-y-4 dark:border-white/10 dark:bg-[#1A1A1A]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#D5E7F5] px-2.5 py-0.5 text-[11px] font-bold text-[#183B60] dark:bg-[#252525] dark:text-[#C9F56A]">
-                <Sparkles className="h-3 w-3" />
-                <span>PERSONALIZED HYBRID RECOMMENDATION</span>
-              </span>
-              <span className="rounded-md border border-[#DDE4EC] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#006EB5] dark:border-white/10 dark:bg-[#222222] dark:text-[#C9F56A]">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#006EB5] dark:text-[#7CC4FA]">
+              <span>개인 맞춤형 하이브리드 추천</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[#183B60] dark:text-[#E5E5E5]">
                 {COLD_START_BADGE_LABELS[coldStartMode]}
               </span>
             </div>
@@ -419,10 +417,10 @@ export const PersonalizedRecommendationsPanel: React.FC<
             ].map((w) => (
               <div
                 key={w.label}
-                className="rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-center dark:border-white/10 dark:bg-[#222222]"
+                className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-2 text-center dark:border-white/10 dark:bg-[#222222]"
               >
                 <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">{w.label}</p>
-                <p className="font-mono-num text-sm font-extrabold text-[#006EB5] dark:text-[#C9F56A]">
+                <p className="font-mono-num text-sm font-extrabold text-[#006EB5] dark:text-[#7CC4FA]">
                   {w.val}
                 </p>
               </div>
@@ -431,20 +429,20 @@ export const PersonalizedRecommendationsPanel: React.FC<
         </div>
 
         {profileSummary.emptyReasonNotice && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#006EB5]/25 bg-[#EAF2F8] px-4 py-3 text-xs text-[#183B60] dark:border-[#C9F56A]/25 dark:bg-[#222222] dark:text-[#E5E5E5]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-sm border border-[#006EB5]/25 bg-white px-4 py-3 text-xs text-[#183B60] dark:border-[#7CC4FA]/25 dark:bg-[#222222] dark:text-[#E5E5E5]">
             <p className="leading-relaxed">{profileSummary.emptyReasonNotice}</p>
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'my-library', tab: 'authors' })}
-                className="rounded-full bg-[#006EB5] px-3.5 py-1.5 font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+                className="rounded-sm bg-[#006EB5] px-3.5 py-1.5 font-bold text-white hover:bg-[#183B60]"
               >
                 선호 작가 설정
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'explore', tab: 'all' })}
-                className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
+                className="rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/15 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
               >
                 도서 둘러보기
               </button>
@@ -458,7 +456,7 @@ export const PersonalizedRecommendationsPanel: React.FC<
       </div>
 
       {/* 2. Comprehensive Personalized Recommendations */}
-      {renderSection(sections.personalized, <Sparkles className="h-5 w-5" />)}
+      {renderSection(sections.personalized, <Award className="h-5 w-5" />)}
 
       {/* 3. Favorite Author Works */}
       {renderSection(

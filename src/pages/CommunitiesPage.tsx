@@ -71,6 +71,7 @@ type CommunityViewTab =
 
 interface CommunitiesPageProps {
   initialTab?: CommunityViewTab;
+  initialDirFilter?: 'all' | 'author' | 'kdc';
   initialCommunityId?: string;
   initialPostId?: string;
   currentUser: MemberProfile | null;
@@ -98,6 +99,7 @@ function getCommunityTypeLabel(type: CommunityCategoryType, kdcCode?: KdcCode): 
 
 export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
   initialTab = 'feed',
+  initialDirFilter = 'all',
   initialCommunityId,
   initialPostId,
   currentUser,
@@ -129,7 +131,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
   const [confirmLeaveId, setConfirmLeaveId] = useState<string | null>(null);
 
   // Directory tab state
-  const [dirFilter, setDirFilter] = useState<'all' | 'author' | 'kdc'>('all');
+  const [dirFilter, setDirFilter] = useState<'all' | 'author' | 'kdc'>(initialDirFilter);
   const [dirKdc, setDirKdc] = useState<string>('all');
   const [dirQueryInput, setDirQueryInput] = useState('');
   const [dirQueryDebounced, setDirQueryDebounced] = useState('');
@@ -240,6 +242,12 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
     if (initialTab === 'popular') setSortBy('popular');
     else if (initialTab === 'latest') setSortBy('latest');
   }, [initialTab]);
+
+  useEffect(() => {
+    setDirFilter(initialDirFilter);
+    if (initialDirFilter !== 'kdc') setDirKdc('all');
+    setDirPage(1);
+  }, [initialDirFilter]);
 
   useEffect(() => {
     setSelectedCommunityId(initialCommunityId ?? 'all');
@@ -1086,23 +1094,25 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
   );
 
   return (
-    <div className="space-y-7 pb-12">
-      {/* Header & Top Navigation Tabs */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
-            CENTRAL LIBRARY COMMUNITY
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
-            독서 커뮤니티
-          </h1>
-          <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
-            전체 {sidebarTotal > 0 ? sidebarTotal.toLocaleString() : '-'}개 독서 커뮤니티
-            {currentUser ? ` · 내 가입 모임 ${joinedCommunities.length}개` : ''}
-          </p>
+    <div className="space-y-6 pb-12">
+      {/* Header & Top Underline Navigation Tabs */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
+              CENTRAL LIBRARY COMMUNITY
+            </p>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
+              독서 커뮤니티
+            </h1>
+            <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
+              전체 {sidebarTotal > 0 ? sidebarTotal.toLocaleString() : '-'}개 독서 커뮤니티
+              {currentUser ? ` · 내 가입 모임 ${joinedCommunities.length}개` : ''}
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-[#DDE4EC] dark:border-white/10">
           {(
             [
               { id: 'feed', label: '전체 피드' },
@@ -1112,39 +1122,43 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               { id: 'recommended', label: '추천 모임' },
               { id: 'directory', label: '커뮤니티 목록' },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setViewTab(tab.id);
-                setActivePostId(null);
-                setFeedPage(1);
-                if (tab.id === 'popular') setSortBy('popular');
-                if (tab.id === 'latest' || tab.id === 'feed') setSortBy('latest');
-                onNavigate({
-                  name: 'communities',
-                  tab: tab.id,
-                  selectedCommunityId:
-                    selectedCommunityId === 'all' ? undefined : selectedCommunityId,
-                });
-              }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                viewTab === tab.id
-                  ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                  : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const active = viewTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={() => {
+                  setViewTab(tab.id);
+                  setActivePostId(null);
+                  setFeedPage(1);
+                  if (tab.id === 'popular') setSortBy('popular');
+                  if (tab.id === 'latest' || tab.id === 'feed') setSortBy('latest');
+                  onNavigate({
+                    name: 'communities',
+                    tab: tab.id,
+                    selectedCommunityId:
+                      selectedCommunityId === 'all' ? undefined : selectedCommunityId,
+                  });
+                }}
+                className={`border-b-2 -mb-[1px] py-2.5 text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'border-[#006EB5] font-bold text-[#006EB5] dark:border-[#C9F56A] dark:text-[#C9F56A]'
+                    : 'border-transparent font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Directory Grid View */}
       {viewTab === 'directory' ? (
         <section className="space-y-5">
-          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
@@ -1162,10 +1176,10 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       if (item.id !== 'kdc') setDirKdc('all');
                       setDirPage(1);
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       dirFilter === item.id
                         ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                        : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]'
+                        : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]'
                     }`}
                   >
                     {item.label}
@@ -1179,7 +1193,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       setDirKdc(e.target.value);
                       setDirPage(1);
                     }}
-                    className="rounded-full border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <option value="all">전체 KDC 분류</option>
                     {KDC_CATEGORIES.map((cat) => (
@@ -1198,7 +1212,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     setDirSort(e.target.value as 'popular' | 'active' | 'latest');
                     setDirPage(1);
                   }}
-                  className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#183B60] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <option value="popular">참여·인기순</option>
                   <option value="active">최근 활동순</option>
@@ -1207,14 +1221,14 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#222222]">
+            <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#222222]">
               <Search className="h-3.5 w-3.5 text-[#64748B] dark:text-[#A7A7A7]" />
               <input
                 type="text"
                 value={dirQueryInput}
                 onChange={(e) => setDirQueryInput(e.target.value)}
                 placeholder="커뮤니티 이름, 설명 또는 작가명으로 검색"
-                className="w-full bg-transparent text-xs text-[#212529] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                className="w-full bg-transparent text-xs text-[#334155] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
               />
               {dirQueryInput && (
                 <button
@@ -1240,7 +1254,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               onRetry={() => setDirectoryReloadNonce((n) => n + 1)}
             />
           ) : dirResult.items.length === 0 ? (
-            <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               조건에 맞는 커뮤니티가 없습니다.
             </div>
           ) : (
@@ -1262,7 +1276,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     type="button"
                     disabled={dirPage <= 1}
                     onClick={() => setDirPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>이전</span>
@@ -1274,7 +1288,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     type="button"
                     disabled={dirPage >= dirResult.totalPages}
                     onClick={() => setDirPage((p) => Math.min(dirResult.totalPages, p + 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <span>다음</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -1299,7 +1313,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
             />
           ) : !currentUser ? (
             <div className="space-y-6">
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1C1C1C]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1C1C1C]">
                 <div className="space-y-1.5">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
                     <Sparkles className="h-4 w-4" />
@@ -1315,7 +1329,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                 <button
                   type="button"
                   onClick={onRequireLogin}
-                  className="self-start sm:self-auto rounded-full bg-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
+                  className="self-start sm:self-auto rounded-sm bg-[#183B60] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
                 >
                   로그인하고 맞춤 추천 받기
                 </button>
@@ -1334,7 +1348,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
             </div>
           ) : recsResult ? (
             <div className="space-y-5">
-              <div className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-5 space-y-2.5 dark:border-white/10 dark:bg-[#1C1C1C]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 space-y-2.5 dark:border-white/10 dark:bg-[#1C1C1C]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
                     <Sparkles className="h-4 w-4" />
@@ -1360,7 +1374,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               </div>
 
               {recsResult.items.length === 0 ? (
-                <div className="rounded-xl border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+                <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
                   현재 추천 가능한 미가입 커뮤니티가 없습니다.
                 </div>
               ) : (
@@ -1371,7 +1385,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     return (
                       <div
                         key={com.communityId}
-                        className="flex flex-col justify-between rounded-xl border border-[#DDE4EC] bg-white p-4 space-y-3 shadow-xs dark:border-white/10 dark:bg-[#1A1A1A]"
+                        className="flex flex-col justify-between rounded-sm border border-[#DDE4EC] bg-white p-4 space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]"
                       >
                         <div className="flex items-start gap-3">
                           <div className="h-16 w-16 shrink-0">
@@ -1403,7 +1417,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleSelectCommunity(com.communityId)}
-                              className="rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-[11px] font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                              className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1.5 text-[11px] font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                             >
                               둘러보기
                             </button>
@@ -1412,7 +1426,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handleJoinCommunity(com.communityId)}
-                                className="inline-flex items-center gap-1 rounded-full bg-[#006EB5] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                                className="inline-flex items-center gap-1 rounded-sm bg-[#006EB5] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                               >
                                 {busy ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -1450,7 +1464,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               <span>게시글을 불러오는 중...</span>
             </div>
           ) : postDetailNotFound ? (
-            <div className="rounded-xl border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
               <p className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
                 게시글을 찾을 수 없거나 삭제되었습니다.
               </p>
@@ -1460,7 +1474,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               <button
                 type="button"
                 onClick={handleClosePost}
-                className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+                className="rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
               >
                 커뮤니티 피드로 이동
               </button>
@@ -1477,11 +1491,11 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               const isJoinedCommunity = Boolean(community.isJoinedByMe);
 
               return (
-                <article className="rounded-xl bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+                <article className="border border-[#DDE4EC] bg-white p-6 sm:p-8 space-y-6 dark:border-white/10 dark:bg-[#1A1A1A]">
                   <div className="space-y-3 border-b border-[#DDE4EC] pb-5 dark:border-white/10">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                        <span className="rounded bg-[#D5E7F5] px-2.5 py-0.5 font-semibold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]">
+                        <span className="rounded-sm bg-[#EAF2F8] px-2.5 py-0.5 font-semibold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]">
                           {getCommunityTypeLabel(community.type, community.kdcCode)}
                         </span>
                         <button
@@ -1494,7 +1508,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         <span>·</span>
                         <span>작성자: {post.memberNickname}</span>
                         {post.isDemoVirtualUser && (
-                          <span className="rounded border border-[#DDE4EC] bg-[#F5F7FA] px-1.5 py-0.5 text-[10px] text-[#64748B] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]">
+                          <span className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-1.5 py-0.5 text-[10px] text-[#64748B] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]">
                             시연 가상 이용자
                           </span>
                         )}
@@ -1508,7 +1522,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleSharePost(post)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                          className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                         >
                           <Share2 className="h-3.5 w-3.5" />
                           <span>공유</span>
@@ -1518,7 +1532,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditPost(post)}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                              className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 py-1 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                             >
                               <Edit3 className="h-3.5 w-3.5" />
                               <span>수정</span>
@@ -1526,7 +1540,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             <button
                               type="button"
                               onClick={() => setConfirmDeletePost(true)}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#C62828]/30 bg-white px-3 py-1 text-xs font-semibold text-[#C62828] hover:bg-[#C62828]/10 dark:border-red-400/30 dark:bg-[#252525] dark:text-red-300"
+                              className="inline-flex items-center gap-1 rounded-sm border border-[#C62828]/30 bg-white px-3 py-1 text-xs font-semibold text-[#C62828] hover:bg-[#C62828]/10 dark:border-red-400/30 dark:bg-[#252525] dark:text-red-300"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               <span>삭제</span>
@@ -1537,7 +1551,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     </div>
 
                     {confirmDeletePost && (
-                      <div className="rounded-lg border border-[#C62828]/35 bg-[#C62828]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="rounded-sm border border-[#C62828]/35 bg-[#C62828]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <p className="text-xs font-semibold text-[#C62828] dark:text-red-300">
                           게시글을 삭제하면 연결된 댓글과 공감이 모두 삭제됩니다. 삭제하시겠습니까?
                         </p>
@@ -1546,7 +1560,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             type="button"
                             disabled={deletingPost}
                             onClick={() => setConfirmDeletePost(false)}
-                            className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#64748B]"
+                            className="rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#64748B]"
                           >
                             취소
                           </button>
@@ -1554,7 +1568,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             type="button"
                             disabled={deletingPost}
                             onClick={() => void handleConfirmDeletePost()}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#C62828] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-sm bg-[#C62828] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                           >
                             {deletingPost && <Loader2 className="h-3 w-3 animate-spin" />}
                             <span>삭제 확인</span>
@@ -1582,7 +1596,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           maxLength={150}
                           value={editPostTitle}
                           onChange={(e) => setEditPostTitle(e.target.value)}
-                          className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                          className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                         />
                       </div>
                       <div>
@@ -1595,17 +1609,17 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           maxLength={5000}
                           value={editPostContent}
                           onChange={(e) => setEditPostContent(e.target.value)}
-                          className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                          className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                         />
                       </div>
 
                       {/* Real DB book picker for editing */}
-                      <div className="space-y-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#222222]">
+                      <div className="space-y-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#222222]">
                         <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5]">
                           추천 도서 첨부 변경 (선택 · 소장 DB 검색)
                         </p>
                         {editSelectedBook ? (
-                          <div className="flex items-center justify-between gap-3 rounded-lg border border-[#006EB5]/30 bg-white p-2.5 dark:bg-[#1B1B1B]">
+                          <div className="flex items-center justify-between gap-3 rounded-sm border border-[#006EB5]/30 bg-white p-2.5 dark:bg-[#1B1B1B]">
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="w-9 shrink-0">
                                 <BookCover book={editSelectedBook} compact />
@@ -1622,7 +1636,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             <button
                               type="button"
                               onClick={() => setEditSelectedBook(null)}
-                              className="rounded-full p-1 text-[#64748B] hover:text-[#C62828]"
+                              className="rounded-sm p-1 text-[#64748B] hover:text-[#C62828]"
                               aria-label="첨부 도서 해제"
                             >
                               <X className="h-4 w-4" />
@@ -1635,7 +1649,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                               value={editBookQuery}
                               onChange={(e) => setEditBookQuery(e.target.value)}
                               placeholder="도서명, 작가명 또는 ISBN13으로 소장 도서 검색"
-                              className="w-full rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
+                              className="w-full rounded-sm border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#334155] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
                             />
                             {loadingEditBookSearch && (
                               <p className="text-[11px] text-[#64748B]">도서를 검색하는 중...</p>
@@ -1646,7 +1660,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                               </p>
                             )}
                             {editBookResults.length > 0 && (
-                              <div className="max-h-44 overflow-y-auto divide-y divide-[#DDE4EC] rounded-lg border border-[#DDE4EC] bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#1A1A1A]">
+                              <div className="max-h-44 overflow-y-auto divide-y divide-[#DDE4EC] rounded-sm border border-[#DDE4EC] bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#1A1A1A]">
                                 {editBookResults.map((b) => (
                                   <button
                                     key={b.isbn}
@@ -1688,14 +1702,14 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           type="button"
                           disabled={savingEditPost}
                           onClick={() => setEditingPost(false)}
-                          className="rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B]"
+                          className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B]"
                         >
                           취소
                         </button>
                         <button
                           type="submit"
                           disabled={savingEditPost}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                          className="inline-flex items-center gap-1.5 rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                         >
                           {savingEditPost && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                           <span>수정 저장</span>
@@ -1704,7 +1718,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     </form>
                   ) : (
                     <>
-                      <p className="text-sm sm:text-base leading-relaxed text-[#212529] dark:text-[#E5E5E5] whitespace-pre-line">
+                      <p className="text-sm sm:text-base leading-relaxed text-[#334155] dark:text-[#E5E5E5] whitespace-pre-line">
                         {post.content}
                       </p>
 
@@ -1718,7 +1732,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                               isbn: recBook.isbn,
                             })
                           }
-                          className="flex w-full max-w-md items-center gap-3.5 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 text-left transition-colors hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:hover:bg-[#303030]"
+                          className="flex w-full max-w-md items-center gap-3.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 text-left transition-colors hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:hover:bg-[#303030]"
                         >
                           <div className="w-12 shrink-0">
                             <BookCover book={recBook} compact />
@@ -1727,7 +1741,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A]">
                               함께 추천한 도서
                             </p>
-                            <p className="truncate text-sm font-bold text-[#212529] dark:text-[#F5F5F5]">
+                            <p className="truncate text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                               {recBook.title}
                             </p>
                             <p className="truncate text-xs text-[#64748B] dark:text-[#A7A7A7]">
@@ -1744,10 +1758,10 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       type="button"
                       disabled={likeBusyPostId === post.postId}
                       onClick={() => void handleToggleLike(post)}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                      className={`inline-flex items-center gap-1.5 rounded-sm px-4 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
                         post.isLikedByMe
                           ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                          : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                          : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
                       }`}
                     >
                       <Heart
@@ -1786,7 +1800,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         첫 번째 댓글을 남겨 이야기를 이어가 보세요.
                       </p>
                     ) : (
-                      <div className="space-y-2.5">
+                      <div className="border border-[#DDE4EC] bg-[#F5F7FA]/50 divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#222222] dark:divide-white/5">
                         {commentsResult.items.map((c) => {
                           const isEditingThis = editingCommentId === c.commentId;
                           const isConfirmingDelete = confirmDeleteCommentId === c.commentId;
@@ -1794,7 +1808,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           return (
                             <div
                               key={c.commentId}
-                              className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-3 text-xs space-y-2 dark:border-transparent dark:bg-[#222222]"
+                              className="px-4 py-3 text-xs space-y-2"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2 text-[#64748B] dark:text-[#A7A7A7]">
                                 <div className="flex items-center gap-2">
@@ -1802,7 +1816,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                     {c.memberNickname}
                                   </span>
                                   {c.isDemoVirtualUser && (
-                                    <span className="rounded border border-[#DDE4EC] bg-white px-1.5 py-0.5 text-[10px] text-[#64748B] dark:border-white/10 dark:bg-[#2A2A2A]">
+                                    <span className="rounded-sm border border-[#DDE4EC] bg-white px-1.5 py-0.5 text-[10px] text-[#64748B] dark:border-white/10 dark:bg-[#2A2A2A]">
                                       시연 가상 이용자
                                     </span>
                                   )}
@@ -1842,13 +1856,13 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                     maxLength={2000}
                                     value={editCommentContent}
                                     onChange={(e) => setEditCommentContent(e.target.value)}
-                                    className="w-full rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
+                                    className="w-full rounded-sm border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#334155] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
                                   />
                                   <div className="flex justify-end gap-2">
                                     <button
                                       type="button"
                                       onClick={() => setEditingCommentId(null)}
-                                      className="rounded-full border border-[#DDE4EC] bg-white px-3 py-1 text-[11px] font-semibold text-[#64748B]"
+                                      className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1 text-[11px] font-semibold text-[#64748B]"
                                     >
                                       취소
                                     </button>
@@ -1856,20 +1870,20 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                       type="button"
                                       disabled={savingCommentId === c.commentId}
                                       onClick={() => void handleSaveCommentEdit(c.commentId)}
-                                      className="rounded-full bg-[#006EB5] px-3.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                                      className="rounded-sm bg-[#006EB5] px-3.5 py-1 text-[11px] font-bold text-white disabled:opacity-50"
                                     >
                                       저장
                                     </button>
                                   </div>
                                 </div>
                               ) : (
-                                <p className="text-[#212529] dark:text-[#D4D4D4] leading-relaxed whitespace-pre-line">
+                                <p className="text-[#334155] dark:text-[#D4D4D4] leading-relaxed whitespace-pre-line">
                                   {c.content}
                                 </p>
                               )}
 
                               {isConfirmingDelete && (
-                                <div className="flex items-center justify-between gap-2 rounded border border-[#C62828]/30 bg-white px-3 py-2 dark:bg-[#1B1B1B]">
+                                <div className="flex items-center justify-between gap-2 rounded-sm border border-[#C62828]/30 bg-white px-3 py-2 dark:bg-[#1B1B1B]">
                                   <span className="text-[11px] font-semibold text-[#C62828] dark:text-red-300">
                                     이 댓글을 삭제하시겠습니까?
                                   </span>
@@ -1877,7 +1891,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteCommentId(null)}
-                                      className="rounded-full border border-[#DDE4EC] px-2.5 py-1 text-[11px] text-[#64748B]"
+                                      className="rounded-sm border border-[#DDE4EC] px-2.5 py-1 text-[11px] text-[#64748B]"
                                     >
                                       취소
                                     </button>
@@ -1885,7 +1899,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                       type="button"
                                       disabled={deletingCommentId === c.commentId}
                                       onClick={() => void handleConfirmDeleteComment(c.commentId)}
-                                      className="rounded-full bg-[#C62828] px-3 py-1 text-[11px] font-bold text-white disabled:opacity-50"
+                                      className="rounded-sm bg-[#C62828] px-3 py-1 text-[11px] font-bold text-white disabled:opacity-50"
                                     >
                                       삭제
                                     </button>
@@ -1904,7 +1918,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           type="button"
                           disabled={commentPage <= 1}
                           onClick={() => setCommentPage((p) => Math.max(1, p - 1))}
-                          className="inline-flex h-7 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-2.5 text-[11px] font-semibold text-[#183B60] disabled:opacity-40"
+                          className="inline-flex h-7 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-2.5 text-[11px] font-semibold text-[#183B60] disabled:opacity-40"
                         >
                           이전
                         </button>
@@ -1917,7 +1931,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           onClick={() =>
                             setCommentPage((p) => Math.min(commentsResult.totalPages, p + 1))
                           }
-                          className="inline-flex h-7 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-2.5 text-[11px] font-semibold text-[#183B60] disabled:opacity-40"
+                          className="inline-flex h-7 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-2.5 text-[11px] font-semibold text-[#183B60] disabled:opacity-40"
                         >
                           다음
                         </button>
@@ -1926,7 +1940,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
 
                     {/* Comment Composer */}
                     {currentUser && !isJoinedCommunity ? (
-                      <div className="rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 flex flex-wrap items-center justify-between gap-3 dark:border-white/10 dark:bg-[#222222]">
                         <p className="text-xs text-[#183B60] dark:text-[#E5E5E5]">
                           이 커뮤니티에 가입한 회원만 댓글을 작성할 수 있습니다.
                         </p>
@@ -1934,7 +1948,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           type="button"
                           disabled={joinBusyId === community.communityId}
                           onClick={() => void handleJoinCommunity(community.communityId)}
-                          className="inline-flex items-center gap-1 rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50"
+                          className="inline-flex items-center gap-1 rounded-sm bg-[#183B60] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#006EB5] disabled:opacity-50"
                         >
                           {joinBusyId === community.communityId && (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -1955,12 +1969,12 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                                 ? '댓글을 입력하세요...'
                                 : '로그인 후 댓글을 작성할 수 있습니다.'
                             }
-                            className="flex-1 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-xs text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                            className="flex-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-xs text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
                           />
                           <button
                             type="submit"
                             disabled={submittingComment}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#006EB5] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                            className="inline-flex items-center gap-1 rounded-sm bg-[#183B60] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#006EB5] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                           >
                             {submittingComment ? (
                               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1986,43 +2000,47 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
       ) : (
         /* Split Directory Sidebar + Integrated Feed */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Community Selector */}
-          <aside className="lg:col-span-4 space-y-2.5 rounded-xl bg-[#EAF2F8] p-3 border border-[#DDE4EC] dark:bg-[#1A1A1A] dark:border-white/5">
+          {/* Left Community Selector (Clean hairline list, zero nested rounded cards) */}
+          <aside className="lg:col-span-4 border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
             <button
               type="button"
               onClick={() => handleSelectCommunity('all')}
-              className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-xs font-bold transition-colors ${
+              className={`flex w-full items-center justify-between border-b border-[#DDE4EC] px-3.5 py-3 text-left text-xs font-bold transition-colors dark:border-white/10 ${
                 selectedCommunityId === 'all'
-                  ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                  : 'bg-white text-[#212529] hover:bg-[#D5E7F5] dark:bg-[#222222] dark:text-[#F5F5F5] dark:hover:bg-[#2A2A2A]'
+                  ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                  : 'bg-white text-[#183B60] hover:bg-[#F5F7FA] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#222222]'
               }`}
             >
               <span>전체 커뮤니티 모아보기</span>
               <span className="font-mono-num">{sidebarTotal || sidebarCommunities.length}개</span>
             </button>
 
-            <div className="flex items-center gap-2 rounded-lg border border-[#DDE4EC] bg-white px-2.5 py-1.5 dark:border-white/10 dark:bg-[#222222]">
-              <Search className="h-3.5 w-3.5 text-[#64748B]" />
-              <input
-                type="text"
-                value={sidebarSearch}
-                onChange={(e) => setSidebarSearch(e.target.value)}
-                placeholder="모임 빠른 찾기"
-                className="w-full bg-transparent text-xs text-[#212529] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5]"
-              />
+            <div className="border-b border-[#DDE4EC] bg-[#F5F7FA] p-2.5 dark:border-white/10 dark:bg-[#161616]">
+              <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-2.5 py-1.5 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#222222]">
+                <Search className="h-3.5 w-3.5 text-[#64748B]" />
+                <input
+                  type="text"
+                  value={sidebarSearch}
+                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  placeholder="모임 빠른 찾기"
+                  className="w-full bg-transparent text-xs text-[#334155] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5]"
+                />
+              </div>
             </div>
 
             {loadingSidebar && sidebarCommunities.length === 0 ? (
-              <div className="flex items-center justify-center py-6 text-xs text-[#64748B]">
+              <div className="flex items-center justify-center py-8 text-xs text-[#64748B]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
               </div>
             ) : sidebarError && sidebarCommunities.length === 0 ? (
-              <CatalogErrorState
-                message={sidebarError}
-                onRetry={() => setSidebarReloadNonce((n) => n + 1)}
-              />
+              <div className="p-3">
+                <CatalogErrorState
+                  message={sidebarError}
+                  onRetry={() => setSidebarReloadNonce((n) => n + 1)}
+                />
+              </div>
             ) : (
-              <div className="max-h-[540px] overflow-y-auto library-scroll space-y-1 pr-0.5">
+              <div className="max-h-[540px] overflow-y-auto library-scroll divide-y divide-[#DDE4EC] dark:divide-white/5">
                 {filteredSidebarCommunities.map((com) => {
                   const active = selectedCommunityId === com.communityId;
                   return (
@@ -2030,18 +2048,24 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       key={com.communityId}
                       type="button"
                       onClick={() => handleSelectCommunity(com.communityId)}
-                      className={`flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition-colors ${
+                      className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors ${
                         active
-                          ? 'bg-[#D5E7F5] border-l-2 border-[#006EB5] ring-1 ring-[#006EB5]/40 dark:bg-[#282828] dark:border-[#C9F56A] dark:ring-[#C9F56A]/60'
-                          : 'hover:bg-white/80 dark:hover:bg-[#222222]'
+                          ? 'bg-[#EAF2F8] dark:bg-[#252525]'
+                          : 'bg-white hover:bg-[#F5F7FA] dark:bg-[#1A1A1A] dark:hover:bg-[#222222]'
                       }`}
                     >
-                      <div className="h-11 w-11 shrink-0">
+                      <div className="h-10 w-10 shrink-0">
                         <CommunityCover community={com} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">
-                          <p className="truncate text-xs font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                          <p
+                            className={`truncate text-xs font-bold ${
+                              active
+                                ? 'text-[#006EB5] dark:text-[#C9F56A]'
+                                : 'text-[#183B60] dark:text-[#F5F5F5]'
+                            }`}
+                          >
                             {com.name}
                           </p>
                           {com.isJoinedByMe && (
@@ -2062,12 +2086,12 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
           </aside>
 
           {/* Right Feed Column */}
-          <div className="lg:col-span-8 space-y-4">
-            {/* Active Community Banner or Integrated Feed Header */}
-            <div className="rounded-xl bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1C1C1C] dark:border-white/5">
+          <div className="lg:col-span-8 space-y-5">
+            {/* Active Community Header or Integrated Feed Header */}
+            <div className="border-b border-[#DDE4EC] pb-4 space-y-4 dark:border-white/10">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+                  <p className="text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
                     {activeCommunitySummary
                       ? getCommunityTypeLabel(
                           activeCommunitySummary.type,
@@ -2102,7 +2126,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         type="button"
                         disabled={joinBusyId === activeCommunitySummary.communityId}
                         onClick={() => setConfirmLeaveId(activeCommunitySummary.communityId)}
-                        className="rounded-full border border-[#287A50]/40 bg-[#287A50]/10 px-4 py-2 text-xs font-bold text-[#287A50] hover:bg-[#287A50]/20 disabled:opacity-50 dark:border-white/25 dark:bg-[#252525] dark:text-[#F5F5F5] whitespace-nowrap"
+                        className="rounded-sm border border-[#287A50]/40 bg-[#287A50]/10 px-4 py-2 text-xs font-bold text-[#287A50] hover:bg-[#287A50]/20 disabled:opacity-50 dark:border-white/25 dark:bg-[#252525] dark:text-[#F5F5F5] whitespace-nowrap"
                       >
                         가입 중 (탈퇴)
                       </button>
@@ -2111,7 +2135,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         type="button"
                         disabled={joinBusyId === activeCommunitySummary.communityId}
                         onClick={() => void handleJoinCommunity(activeCommunitySummary.communityId)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap"
+                        className="inline-flex items-center gap-1 rounded-sm bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap"
                       >
                         {joinBusyId === activeCommunitySummary.communityId && (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -2124,7 +2148,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenPostComposer}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#183B60] px-4 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#F5F5F5] dark:text-[#080808] dark:hover:bg-white whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-[#183B60] px-4 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#F5F5F5] dark:text-[#080808] dark:hover:bg-white whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>글쓰기</span>
@@ -2135,7 +2159,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               {/* Leave Community Confirmation */}
               {activeCommunitySummary &&
                 confirmLeaveId === activeCommunitySummary.communityId && (
-                  <div className="rounded-lg border border-[#C62828]/30 bg-[#C62828]/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="rounded-sm border border-[#C62828]/30 bg-[#C62828]/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-xs font-semibold text-[#C62828] dark:text-red-300">
                       ‘{activeCommunitySummary.name}’에서 탈퇴하시겠습니까? 기존 작성한 글과 댓글은 그대로 유지됩니다.
                     </p>
@@ -2143,7 +2167,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmLeaveId(null)}
-                        className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#64748B]"
+                        className="rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#64748B]"
                       >
                         취소
                       </button>
@@ -2153,7 +2177,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         onClick={() =>
                           void handleConfirmLeaveCommunity(activeCommunitySummary.communityId)
                         }
-                        className="rounded-full bg-[#C62828] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                        className="rounded-sm bg-[#C62828] px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                       >
                         탈퇴 확인
                       </button>
@@ -2177,7 +2201,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               )}
 
               {communityDetail?.author && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 dark:border-white/10 dark:bg-[#222222]">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#222222]">
                   <div className="flex items-center gap-3 min-w-0">
                     <Users className="h-4 w-4 text-[#006EB5] shrink-0 dark:text-[#C9F56A]" />
                     <div className="min-w-0">
@@ -2201,7 +2225,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         authorId: communityDetail.author!.authorId,
                       })
                     }
-                    className="rounded-full bg-white border border-[#DDE4EC] px-3.5 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#D5E7F5] dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#C9F56A]"
+                    className="rounded-sm bg-white border border-[#DDE4EC] px-3.5 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#C9F56A]"
                   >
                     작가 상세 보기 →
                   </button>
@@ -2239,7 +2263,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         onClick={() =>
                           onNavigate({ name: 'book', bookId: b.bookId, isbn: b.isbn })
                         }
-                        className="flex items-center gap-2.5 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-2 text-left hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#222222]"
+                        className="flex items-center gap-2.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-2 text-left hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#222222]"
                       >
                         <div className="w-8 shrink-0">
                           <BookCover book={b} compact />
@@ -2263,7 +2287,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
             {showPostForm && (
               <form
                 onSubmit={handleSubmitCreatePost}
-                className="rounded-xl border border-[#DDE4EC] bg-white p-5 space-y-3.5 shadow-xs dark:border-white/10 dark:bg-[#1D1D1D]"
+                className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 space-y-3.5 dark:border-white/10 dark:bg-[#1D1D1D]"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -2281,7 +2305,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                   <select
                     value={writeCommunityId}
                     onChange={(e) => setWriteCommunityId(e.target.value)}
-                    className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-xs text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="w-full rounded-sm border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#334155] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     {sidebarCommunities.map((c) => (
                       <option key={c.communityId} value={c.communityId}>
@@ -2292,15 +2316,15 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                 </div>
 
                 {writeCommunityObj && !writeCommunityObj.isJoinedByMe && (
-                  <div className="rounded-lg border border-[#006EB5]/30 bg-[#EAF2F8] p-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-[#183B60]">
+                  <div className="rounded-sm border border-[#006EB5]/30 bg-white p-3 flex flex-wrap items-center justify-between gap-2 dark:bg-[#222222]">
+                    <span className="text-xs font-medium text-[#183B60] dark:text-[#F5F5F5]">
                       ‘{writeCommunityObj.name}’에 먼저 가입해야 글을 등록할 수 있습니다.
                     </span>
                     <button
                       type="button"
                       disabled={joinBusyId === writeCommunityObj.communityId}
                       onClick={() => void handleJoinCommunity(writeCommunityObj.communityId)}
-                      className="rounded-full bg-[#006EB5] px-3.5 py-1 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50"
+                      className="rounded-sm bg-[#006EB5] px-3.5 py-1 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50"
                     >
                       이 커뮤니티 바로 가입하기
                     </button>
@@ -2315,7 +2339,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     value={postTitle}
                     onChange={(e) => setPostTitle(e.target.value)}
                     placeholder="제목을 입력하세요 (최대 150자)"
-                    className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="w-full rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2.5 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   />
                 </div>
 
@@ -2327,17 +2351,17 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     value={postContent}
                     onChange={(e) => setPostContent(e.target.value)}
                     placeholder="서평, 감상, 독서모임 후기 또는 추천 책 이야기를 자유롭게 남겨주세요."
-                    className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#212529] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="w-full rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2.5 text-sm text-[#334155] placeholder-[#64748B] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   />
                 </div>
 
                 {/* Real DB Book Picker */}
-                <div className="space-y-2 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#222222]">
+                <div className="space-y-2 rounded-sm border border-[#DDE4EC] bg-white p-3.5 dark:border-white/10 dark:bg-[#222222]">
                   <p className="text-xs font-bold text-[#183B60] dark:text-[#F5F5F5]">
                     함께 추천할 도서 첨부 (선택 · 최대 1권)
                   </p>
                   {selectedBook ? (
-                    <div className="flex items-center justify-between gap-3 rounded-lg border border-[#006EB5]/30 bg-white p-2.5 dark:bg-[#1A1A1A]">
+                    <div className="flex items-center justify-between gap-3 rounded-sm border border-[#006EB5]/30 bg-[#F5F7FA] p-2.5 dark:bg-[#1A1A1A]">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-9 shrink-0">
                           <BookCover book={selectedBook} compact />
@@ -2354,7 +2378,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedBook(null)}
-                        className="rounded-full p-1 text-[#64748B] hover:text-[#C62828]"
+                        className="rounded-sm p-1 text-[#64748B] hover:text-[#C62828]"
                         aria-label="선택 도서 제거"
                       >
                         <X className="h-4 w-4" />
@@ -2367,7 +2391,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         value={bookSearchQuery}
                         onChange={(e) => setBookSearchQuery(e.target.value)}
                         placeholder="도서명, 작가명 또는 ISBN13으로 소장 도서 검색"
-                        className="w-full rounded-lg border border-[#DDE4EC] bg-white px-3 py-2 text-xs text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
+                        className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-xs text-[#334155] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#2A2A2A] dark:text-[#F5F5F5]"
                       />
                       {loadingBookSearch && (
                         <p className="text-[11px] text-[#64748B]">소장 도서 검색 중...</p>
@@ -2378,7 +2402,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         </p>
                       )}
                       {bookSearchResults.length > 0 && (
-                        <div className="max-h-44 overflow-y-auto divide-y divide-[#DDE4EC] rounded-lg border border-[#DDE4EC] bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#1A1A1A]">
+                        <div className="max-h-44 overflow-y-auto divide-y divide-[#DDE4EC] rounded-sm border border-[#DDE4EC] bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#1A1A1A]">
                           {bookSearchResults.map((b) => (
                             <button
                               key={b.isbn}
@@ -2420,14 +2444,14 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     type="button"
                     disabled={submittingPost}
                     onClick={() => setShowPostForm(false)}
-                    className="rounded-full px-4 py-2 text-xs text-[#64748B] hover:text-[#212529]"
+                    className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#183B60]"
                   >
                     취소
                   </button>
                   <button
                     type="submit"
                     disabled={submittingPost}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                   >
                     {submittingPost && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>게시하기</span>
@@ -2438,14 +2462,14 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
 
             {/* Search & Sort Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-transparent dark:bg-[#202020]">
+              <div className="flex flex-1 items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#202020]">
                 <Search className="h-3.5 w-3.5 text-[#64748B] dark:text-[#A7A7A7]" />
                 <input
                   type="text"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="게시글 제목, 내용, 작성자 검색"
-                  className="w-full bg-transparent text-xs text-[#212529] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
+                  className="w-full bg-transparent text-xs text-[#334155] placeholder-[#64748B] focus:outline-none dark:text-[#F5F5F5] dark:placeholder-[#A7A7A7]"
                 />
                 {searchInput && (
                   <button
@@ -2458,17 +2482,17 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center border border-[#DDE4EC] bg-white divide-x divide-[#DDE4EC] shrink-0 dark:border-white/10 dark:bg-[#222222] dark:divide-white/10">
                 <button
                   type="button"
                   onClick={() => {
                     setSortBy('latest');
                     setFeedPage(1);
                   }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`px-3.5 py-2 text-xs font-semibold transition-colors ${
                     sortBy === 'latest'
-                      ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]'
+                      ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                      : 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] dark:text-[#A7A7A7]'
                   }`}
                 >
                   최신순
@@ -2479,10 +2503,10 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                     setSortBy('popular');
                     setFeedPage(1);
                   }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`px-3.5 py-2 text-xs font-semibold transition-colors ${
                     sortBy === 'popular'
-                      ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]'
+                      ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                      : 'text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] dark:text-[#A7A7A7]'
                   }`}
                 >
                   공감순
@@ -2490,16 +2514,16 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
               </div>
             </div>
 
-            {/* Posts List */}
+            {/* Posts List (Hairline-divided rows) */}
             {viewTab === 'joined' && !currentUser ? (
-              <div className="rounded-xl border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
+              <div className="border border-[#DDE4EC] bg-white p-10 text-center space-y-3 dark:border-white/10 dark:bg-[#1A1A1A]">
                 <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                   로그인 후 가입한 커뮤니티의 게시글을 확인할 수 있습니다.
                 </p>
                 <button
                   type="button"
                   onClick={onRequireLogin}
-                  className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60]"
+                  className="rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5]"
                 >
                   로그인하기
                 </button>
@@ -2515,20 +2539,20 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                 onRetry={() => setPostsReloadNonce((n) => n + 1)}
               />
             ) : postsResult.items.length === 0 ? (
-              <div className="rounded-xl border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              <div className="border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
                 {viewTab === 'joined'
                   ? '가입한 커뮤니티가 없거나 아직 등록된 게시글이 없습니다.'
                   : '조건에 해당하는 게시글이 없습니다.'}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
                 {postsResult.items.map((post) => {
                   const recBook = post.recommendedBook ?? undefined;
 
                   return (
                     <article
                       key={post.postId}
-                      className="rounded-xl bg-white border border-[#DDE4EC] p-5 transition-colors hover:border-[#006EB5]/40 hover:bg-[#F5F7FA] dark:bg-[#1A1A1A] dark:border-white/5 dark:hover:bg-[#222222]"
+                      className="p-5 transition-colors hover:bg-[#F5F7FA]/70 dark:hover:bg-[#222222]"
                     >
                       <div
                         onClick={() => handleOpenPost(post.postId, post.communityId)}
@@ -2540,16 +2564,18 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             handleOpenPost(post.postId, post.communityId);
                           }
                         }}
-                        className="cursor-pointer space-y-2.5"
+                        className="cursor-pointer space-y-2"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded bg-[#D5E7F5] px-2 py-0.5 font-semibold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]">
+                            <span className="rounded-sm bg-[#EAF2F8] px-2 py-0.5 font-semibold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]">
                               {post.communityName}
                             </span>
-                            <span>{post.memberNickname}</span>
+                            <span className="font-medium text-[#334155] dark:text-[#D4D4D4]">
+                              {post.memberNickname}
+                            </span>
                             {post.isDemoVirtualUser && (
-                              <span className="rounded border border-[#DDE4EC] bg-[#F5F7FA] px-1.5 py-0.5 text-[10px] dark:border-white/10 dark:bg-[#252525]">
+                              <span className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-1.5 py-0.5 text-[10px] dark:border-white/10 dark:bg-[#252525]">
                                 시연 가상 이용자
                               </span>
                             )}
@@ -2562,7 +2588,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         <h3 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
                           {post.title}
                         </h3>
-                        <p className="text-xs sm:text-sm leading-relaxed text-[#212529]/85 dark:text-[#CFCFCF] line-clamp-3">
+                        <p className="text-xs sm:text-sm leading-relaxed text-[#334155]/90 dark:text-[#CFCFCF] line-clamp-3">
                           {post.content}
                         </p>
                       </div>
@@ -2577,7 +2603,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                               isbn: recBook.isbn,
                             })
                           }
-                          className="mt-3 flex w-full items-center gap-3 rounded-md border border-[#DDE4EC] bg-[#EAF2F8] p-2.5 text-left hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:hover:bg-[#2E2E2E]"
+                          className="mt-3 flex w-full items-center gap-3 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-2.5 text-left hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:hover:bg-[#2E2E2E]"
                         >
                           <div className="w-9 shrink-0">
                             <BookCover book={recBook} compact />
@@ -2593,7 +2619,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                         </button>
                       )}
 
-                      <div className="mt-3 flex items-center justify-between border-t border-[#DDE4EC] pt-3 text-xs dark:border-white/5">
+                      <div className="mt-3 flex items-center justify-between pt-2.5 text-xs">
                         <div className="flex items-center gap-4">
                           <button
                             type="button"
@@ -2602,7 +2628,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                             className={`inline-flex items-center gap-1 font-semibold ${
                               post.isLikedByMe
                                 ? 'text-[#C62828] dark:text-[#C9F56A]'
-                                : 'text-[#64748B] hover:text-[#212529] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                                : 'text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
                             }`}
                           >
                             <Heart
@@ -2618,7 +2644,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                           <button
                             type="button"
                             onClick={() => handleOpenPost(post.postId, post.communityId)}
-                            className="inline-flex items-center gap-1 text-[#64748B] hover:text-[#212529] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                            className="inline-flex items-center gap-1 text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
                             <span className="font-mono-num">
@@ -2657,7 +2683,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                   type="button"
                   disabled={feedPage <= 1}
                   onClick={() => setFeedPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>이전</span>
@@ -2671,7 +2697,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
                   onClick={() =>
                     setFeedPage((p) => Math.min(postsResult.totalPages, p + 1))
                   }
-                  className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                 >
                   <span>다음</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -2680,7 +2706,7 @@ export const CommunitiesPage: React.FC<CommunitiesPageProps> = ({
             )}
 
             {/* Virtual User & Moderation Policy Notice */}
-            <div className="space-y-1.5 rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-3 text-[11px] text-[#183B60] dark:border-white/10 dark:bg-[#181818] dark:text-[#A7A7A7]">
+            <div className="space-y-1.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-3 text-[11px] text-[#334155] dark:border-white/10 dark:bg-[#181818] dark:text-[#A7A7A7]">
               <div className="flex items-start gap-2">
                 <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#C9F56A] mt-0.5" />
                 <span>

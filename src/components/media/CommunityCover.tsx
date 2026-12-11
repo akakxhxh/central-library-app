@@ -38,7 +38,7 @@ export const CommunityCover: React.FC<CommunityCoverProps> = ({
   if (community.type === 'author' && resolvedAuthor) {
     return (
       <div
-        className={`relative aspect-square w-full overflow-hidden rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-4 flex items-center justify-center dark:border-white/10 dark:bg-[#202020] ${className}`}
+        className={`relative aspect-square w-full overflow-hidden rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 flex items-center justify-center dark:border-white/10 dark:bg-[#202020] ${className}`}
       >
         <div className="w-4/5">
           <AuthorAvatar author={resolvedAuthor} textClass="text-4xl" />
@@ -61,7 +61,7 @@ export const CommunityCover: React.FC<CommunityCoverProps> = ({
 
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-lg border border-black/10 p-4 flex flex-col justify-between select-none ${className}`}
+      className={`relative aspect-square w-full overflow-hidden rounded-sm border border-black/10 p-4 flex flex-col justify-between select-none ${className}`}
       style={{ backgroundColor: bgColor }}
     >
       <svg

@@ -60,7 +60,6 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
   initialProgramId,
   initialView = 'list',
   currentUser,
-  onNavigate,
   onToggleApplyProgram,
   onOpenAuth,
 }) => {
@@ -126,30 +125,30 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
   return (
     <div className="space-y-7 pb-12">
       {/* Header & View Toggle */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
         <div>
-          <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
             READING &amp; CULTURAL PROGRAMS
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
             독서문화 프로그램 및 도서관 일정
           </h1>
-          <p className="mt-1 text-sm text-[#64748B] dark:text-[#A7A7A7]">
+          <p className="mt-1.5 text-sm text-[#64748B] dark:text-[#A7A7A7]">
             중앙도서관의 세대별 독서교실, 작가와의 만남, 북토크, 전시 및 월간 운영 일정을 확인하세요.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
               setView('list');
               setSelectedProgramId(undefined);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               view === 'list'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
             }`}
           >
             <List className="h-3.5 w-3.5" />
@@ -161,10 +160,10 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
               setView('calendar');
               setSelectedProgramId(undefined);
             }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-4 py-2 text-xs font-bold transition-colors ${
               view === 'calendar'
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                : 'border border-[#DDE4EC] bg-white text-[#334155] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
             }`}
           >
             <CalendarDays className="h-3.5 w-3.5" />
@@ -176,7 +175,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
       {view === 'calendar' ? (
         <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Calendar Grid */}
-          <div className="xl:col-span-8 rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="xl:col-span-8 rounded-sm bg-white border border-[#DDE4EC] p-5 space-y-4 dark:bg-[#1A1A1A] dark:border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5] font-mono-num">
                 2026년 12월 도서관 일정
@@ -185,7 +184,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                 {Object.entries(EVENT_TYPE_COLOR).map(([type, color]) => (
                   <span key={type} className="inline-flex items-center gap-1">
                     <span
-                      className="h-2.5 w-2.5 rounded-full border border-black/15"
+                      className="h-2.5 w-2.5 rounded-[2px] border border-black/15"
                       style={{ backgroundColor: color }}
                     />
                     {type}
@@ -208,7 +207,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                   return (
                     <div
                       key={`empty-${idx}`}
-                      className="h-20 rounded bg-[#F5F7FA] dark:bg-[#141414]"
+                      className="h-20 rounded-sm bg-[#F5F7FA] dark:bg-[#141414]"
                     />
                   );
                 }
@@ -224,12 +223,12 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                     key={dateStr}
                     type="button"
                     onClick={() => setSelectedCalendarDate(dateStr)}
-                    className={`flex h-20 flex-col items-start justify-between rounded-lg p-2 text-left transition-colors ${
+                    className={`flex h-20 flex-col items-start justify-between rounded-sm p-2 text-left transition-colors ${
                       isSelected
-                        ? 'bg-[#D5E7F5] ring-2 ring-[#006EB5] dark:bg-[#282828] dark:ring-[#C9F56A]'
+                        ? 'bg-[#EAF2F8] ring-2 ring-[#006EB5] dark:bg-[#282828] dark:ring-[#C9F56A]'
                         : isClosed
-                          ? 'border border-[#C62828]/20 bg-[#C62828]/5 hover:bg-[#C62828]/10 dark:border-transparent dark:bg-[#221919] dark:hover:bg-[#2B2020]'
-                          : 'border border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#202020] dark:hover:bg-[#282828]'
+                          ? 'border border-[#C62828]/25 bg-[#C62828]/5 hover:bg-[#C62828]/10 dark:border-transparent dark:bg-[#221919] dark:hover:bg-[#2B2020]'
+                          : 'border border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#202020] dark:hover:bg-[#282828]'
                     }`}
                   >
                     <span
@@ -245,7 +244,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                       {dayEvents.slice(0, 2).map((ev) => (
                         <div
                           key={ev.eventId}
-                          className="truncate rounded px-1 py-0.5 text-[10px] font-semibold text-[#080808] border border-black/10"
+                          className="truncate rounded-[2px] px-1 py-0.5 text-[10px] font-semibold text-[#080808] border border-black/10"
                           style={{
                             backgroundColor:
                               EVENT_TYPE_COLOR[ev.type] ?? '#C9F56A',
@@ -267,9 +266,9 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
           </div>
 
           {/* Selected Day Event Details */}
-          <div className="xl:col-span-4 rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+          <div className="xl:col-span-4 rounded-sm bg-white border border-[#DDE4EC] p-5 space-y-4 dark:bg-[#1A1A1A] dark:border-white/10">
             <div>
-              <p className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
+              <p className="font-mono-num text-xs font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                 {selectedCalendarDate}
               </p>
               <h3 className="mt-1 text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -278,7 +277,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
             </div>
 
             {selectedDayEvents.length === 0 ? (
-              <p className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs text-[#64748B] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]">
+              <p className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs text-[#64748B] dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7]">
                 해당 날짜에 등록된 특별 행사나 휴관 일정이 없습니다. 정상 개관(09:00~22:00) 합니다.
               </p>
             ) : (
@@ -286,11 +285,11 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                 {selectedDayEvents.map((ev) => (
                   <div
                     key={ev.eventId}
-                    className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-2 dark:border-transparent dark:bg-[#222222]"
+                    className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-2 dark:border-white/10 dark:bg-[#222222]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span
-                        className="rounded border border-black/10 px-2 py-0.5 text-[11px] font-bold text-[#080808]"
+                        className="rounded-[2px] border border-black/10 px-2 py-0.5 text-[11px] font-bold text-[#080808]"
                         style={{
                           backgroundColor:
                             EVENT_TYPE_COLOR[ev.type] ?? '#C9F56A',
@@ -308,7 +307,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                     <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
                       {ev.location}
                     </p>
-                    <p className="text-xs text-[#212529] dark:text-[#D4D4D4] leading-relaxed">
+                    <p className="text-xs text-[#334155] dark:text-[#D4D4D4] leading-relaxed">
                       {ev.description}
                     </p>
                     {ev.linkedProgramId && (
@@ -318,7 +317,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                           setView('list');
                           setSelectedProgramId(ev.linkedProgramId);
                         }}
-                        className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+                        className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#7CC4FA]"
                       >
                         연계 프로그램 상세 보기 →
                       </button>
@@ -328,7 +327,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
               </div>
             )}
 
-            <div className="rounded-lg bg-[#EAF2F8] border border-[#DDE4EC] p-3 text-[11px] text-[#64748B] dark:border-transparent dark:bg-[#202020] dark:text-[#A7A7A7]">
+            <div className="rounded-sm bg-[#EAF2F8] border border-[#DDE4EC] p-3 text-[11px] text-[#64748B] dark:border-white/10 dark:bg-[#202020] dark:text-[#A7A7A7]">
               * 위 일정은 중앙도서관 웹사이트 시연을 위한 가상 12월 운영 일정입니다.
             </div>
           </div>
@@ -352,15 +351,15 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
             const canApply = selectedProgram.status === '접수 중';
 
             return (
-              <div className="rounded-lg bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
+              <div className="rounded-sm bg-white border border-[#DDE4EC] p-6 sm:p-8 space-y-6 dark:bg-[#1A1A1A] dark:border-white/10">
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[#DDE4EC] pb-6 dark:border-white/10">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                      <span className="font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                         {selectedProgram.category}
                       </span>
                       <span
-                        className={`rounded px-2.5 py-0.5 font-semibold ${
+                        className={`rounded-sm px-2.5 py-0.5 font-semibold ${
                           STATUS_BADGE[selectedProgram.status]
                         }`}
                       >
@@ -370,7 +369,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
                       {selectedProgram.title}
                     </h2>
-                    <p className="text-sm text-[#212529] dark:text-[#D4D4D4] leading-relaxed max-w-3xl">
+                    <p className="text-sm text-[#334155] dark:text-[#D4D4D4] leading-relaxed max-w-3xl">
                       {selectedProgram.summary}
                     </p>
                   </div>
@@ -386,7 +385,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                         }
                         onToggleApplyProgram(selectedProgram.programId);
                       }}
-                      className={`inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-bold transition-colors ${
+                      className={`inline-flex items-center gap-2 rounded-sm px-5 py-2.5 text-sm font-bold transition-colors ${
                         isApplied
                           ? 'border border-[#287A50] bg-[#287A50]/10 text-[#287A50] dark:border-[#C9F56A] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]'
                           : canApply
@@ -412,25 +411,25 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
 
                 {/* Metadata Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-                  <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-transparent dark:bg-[#222222]">
+                  <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-white/10 dark:bg-[#222222]">
                     <p className="text-[#64748B] dark:text-[#A7A7A7]">참여 대상</p>
                     <p className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       {selectedProgram.targetAudience}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-transparent dark:bg-[#222222]">
+                  <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-white/10 dark:bg-[#222222]">
                     <p className="text-[#64748B] dark:text-[#A7A7A7]">운영 기간 · 시간</p>
                     <p className="font-mono-num font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       {selectedProgram.operationPeriod}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-transparent dark:bg-[#222222]">
+                  <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-white/10 dark:bg-[#222222]">
                     <p className="text-[#64748B] dark:text-[#A7A7A7]">접수 기간</p>
                     <p className="font-mono-num font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       {selectedProgram.registrationPeriod}
                     </p>
                   </div>
-                  <div className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-transparent dark:bg-[#222222]">
+                  <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 space-y-1 dark:border-white/10 dark:bg-[#222222]">
                     <p className="text-[#64748B] dark:text-[#A7A7A7]">장소 · 참가비</p>
                     <p className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       {selectedProgram.location} · {selectedProgram.fee}
@@ -444,7 +443,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                     <h3 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       기획 목적
                     </h3>
-                    <p className="text-sm text-[#212529] dark:text-[#D4D4D4] leading-relaxed">
+                    <p className="text-sm text-[#334155] dark:text-[#D4D4D4] leading-relaxed">
                       {selectedProgram.purpose}
                     </p>
                   </div>
@@ -452,10 +451,10 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                     <h3 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                       주요 활동 내용
                     </h3>
-                    <ul className="space-y-1.5 text-sm text-[#212529] dark:text-[#D4D4D4]">
+                    <ul className="space-y-1.5 text-sm text-[#334155] dark:text-[#D4D4D4]">
                       {selectedProgram.activities.map((act) => (
                         <li key={act} className="flex items-start gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#006EB5] dark:bg-[#C9F56A] shrink-0" />
+                          <span className="mt-1.5 h-1.5 w-1.5 rounded-[1px] bg-[#006EB5] dark:bg-[#C9F56A] shrink-0" />
                           <span>{act}</span>
                         </li>
                       ))}
@@ -468,14 +467,14 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                   <h3 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                     회차별 세부 일정
                   </h3>
-                  <div className="divide-y divide-[#DDE4EC] rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] dark:divide-white/5 dark:border-transparent dark:bg-[#222222]">
+                  <div className="divide-y divide-[#DDE4EC] rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] dark:divide-white/10 dark:border-white/10 dark:bg-[#222222]">
                     {selectedProgram.sessions.map((s) => (
                       <div
                         key={s.session}
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 text-xs sm:text-sm"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="rounded bg-[#D5E7F5] px-2.5 py-0.5 font-mono-num text-xs font-bold text-[#006EB5] dark:bg-[#2E2E2E] dark:text-[#C9F56A]">
+                          <span className="rounded-sm bg-[#EAF2F8] px-2.5 py-0.5 font-mono-num text-xs font-bold text-[#006EB5] dark:bg-[#2E2E2E] dark:text-[#C9F56A]">
                             {s.session}
                           </span>
                           <span className="font-semibold text-[#183B60] dark:text-[#F5F5F5]">
@@ -491,7 +490,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                 </div>
 
                 {/* Materials & Precautions */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-[#212529]/85 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-4 dark:border-transparent dark:bg-[#202020] dark:text-[#A7A7A7]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-[#334155] rounded-sm border border-[#DDE4EC] bg-[#EAF2F8] p-4 dark:border-white/10 dark:bg-[#202020] dark:text-[#A7A7A7]">
                   <div>
                     <p className="font-bold text-[#183B60] dark:text-[#F5F5F5] mb-1">
                       준비물 및 신청 방법
@@ -515,30 +514,36 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
       ) : (
         /* Programs List View */
         <section className="space-y-5">
-          {/* Category Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setCategory(cat);
-                  setPage(1);
-                }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  category === cat
-                    ? 'bg-[#183B60] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                    : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
-                }`}
-              >
-                {cat === 'all' ? '전체 강좌' : cat}
-              </button>
-            ))}
-          </div>
+          {/* Category Underlined Tabs */}
+          <nav
+            aria-label="프로그램 분야"
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-[#DDE4EC] dark:border-white/10"
+          >
+            {CATEGORIES.map((cat) => {
+              const isActive = category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setCategory(cat);
+                    setPage(1);
+                  }}
+                  className={`border-b-2 px-3.5 py-2 text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors ${
+                    isActive
+                      ? 'border-[#006EB5] text-[#183B60] dark:border-[#C9F56A] dark:text-[#C9F56A]'
+                      : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                  }`}
+                >
+                  {cat === 'all' ? '전체 강좌' : cat}
+                </button>
+              );
+            })}
+          </nav>
 
           {/* Search & Status Filter */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-1 max-w-md items-center gap-2 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 focus-within:border-[#006EB5] dark:border-transparent dark:bg-[#202020]">
+            <div className="flex flex-1 max-w-md items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-white/15 dark:bg-[#202020]">
               <Search className="h-4 w-4 text-[#64748B] dark:text-[#A7A7A7]" />
               <input
                 type="text"
@@ -562,10 +567,10 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                       setStatusFilter(st);
                       setPage(1);
                     }}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors ${
                       statusFilter === st
-                        ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                        : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                        ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                        : 'border border-[#DDE4EC] bg-white text-[#64748B] hover:text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
                     }`}
                   >
                     {st}
@@ -577,7 +582,7 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
 
           {/* Program Cards Grid */}
           {pagedPrograms.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-white p-10 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               조건에 해당하는 독서문화 프로그램이 없습니다.
             </div>
           ) : (
@@ -598,21 +603,21 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                         setSelectedProgramId(prog.programId);
                       }
                     }}
-                    className="group cursor-pointer rounded-lg bg-white border border-[#DDE4EC] p-5 transition-colors hover:border-[#006EB5]/40 hover:bg-[#F5F7FA] dark:bg-[#1A1A1A] dark:border-white/5 dark:hover:bg-[#232323] flex flex-col justify-between gap-4 shadow-xs"
+                    className="group cursor-pointer rounded-sm bg-white border border-[#DDE4EC] p-5 transition-colors hover:border-[#006EB5] hover:bg-[#F5F7FA] dark:bg-[#1A1A1A] dark:border-white/10 dark:hover:bg-[#232323] flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                        <span className="font-bold text-[#006EB5] dark:text-[#7CC4FA]">
                           {prog.category}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {isApplied && (
-                            <span className="rounded bg-[#287A50] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+                            <span className="rounded-sm bg-[#287A50] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
                               신청됨
                             </span>
                           )}
                           <span
-                            className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                            className={`rounded-sm px-2 py-0.5 text-[11px] font-semibold ${
                               STATUS_BADGE[prog.status]
                             }`}
                           >
@@ -628,9 +633,9 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                       </p>
                     </div>
 
-                    <div className="space-y-1.5 border-t border-[#DDE4EC] pt-3 text-xs text-[#64748B] dark:border-white/5 dark:text-[#A7A7A7]">
+                    <div className="space-y-1.5 border-t border-[#DDE4EC] pt-3 text-xs text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
                       <p className="flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#C9F56A]" />
+                        <Users className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#7CC4FA]" />
                         <span>
                           대상: {prog.targetAudience} · 정원{' '}
                           <span className="font-mono-num font-semibold text-[#183B60] dark:text-[#F5F5F5]">
@@ -661,10 +666,10 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
                   key={p}
                   type="button"
                   onClick={() => setPage(p)}
-                  className={`h-8 w-8 rounded-full font-mono-num text-xs font-bold ${
+                  className={`h-8 w-8 rounded-sm font-mono-num text-xs font-bold ${
                     p === page
-                      ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                      : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
+                      ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                      : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#222222] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
                   }`}
                 >
                   {p}
@@ -673,8 +678,8 @@ export const ProgramsPage: React.FC<ProgramsPageProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-2 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-2.5 text-[11px] text-[#64748B] dark:border-transparent dark:bg-[#181818] dark:text-[#A7A7A7]">
-            <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#C9F56A]" />
+          <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-2.5 text-[11px] text-[#64748B] dark:border-white/10 dark:bg-[#181818] dark:text-[#A7A7A7]">
+            <Info className="h-3.5 w-3.5 shrink-0 text-[#006EB5] dark:text-[#7CC4FA]" />
             <span>
               프로그램 목록 및 신청 기능은 중앙도서관 웹사이트 시연을 위한 가상 강좌·일정입니다.
             </span>

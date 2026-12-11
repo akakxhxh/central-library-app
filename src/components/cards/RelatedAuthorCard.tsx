@@ -42,7 +42,7 @@ export const RelatedAuthorCard: React.FC<RelatedAuthorCardProps> = ({
           onSelect(targetAuthorId);
         }
       }}
-      className="flex items-center gap-4 rounded-lg border border-[#DDE4EC] bg-white p-4 text-left transition-colors hover:border-[#006EB5]/40 hover:bg-[#EAF2F8] shadow-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-[#006EB5] dark:border-transparent dark:bg-[#1B1B1B] dark:hover:bg-[#252525] dark:focus-visible:outline-[#C9F56A]"
+      className="flex items-center gap-4 rounded-sm border border-[#DDE4EC] bg-white p-4 text-left transition-colors hover:border-[#006EB5] hover:bg-[#F5F7FA] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#006EB5] dark:border-white/10 dark:bg-[#1B1B1B] dark:hover:bg-[#252525] dark:focus-visible:outline-[#7CC4FA]"
     >
       <div className="h-16 w-16 shrink-0">
         <AuthorAvatar

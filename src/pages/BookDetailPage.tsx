@@ -245,17 +245,17 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
     <div className="space-y-10 pb-12">
       <button
         type="button"
-        onClick={() => onNavigate({ name: 'home' })}
+        onClick={() => onNavigate({ name: 'explore', tab: 'all' })}
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
       >
         <ArrowLeft className="h-4 w-4" />
-        <span>목록으로 돌아가기</span>
+        <span>도서 목록으로 돌아가기</span>
       </button>
 
       {/* Hero Detail Split */}
-      <div className="flex flex-col md:flex-row gap-8 items-start rounded-xl border border-[#DDE4EC] bg-white p-6 sm:p-8 shadow-xs dark:border-white/5 dark:bg-[#1C1C1C]">
+      <div className="flex flex-col md:flex-row gap-8 items-start rounded-sm border border-[#DDE4EC] bg-white p-6 sm:p-8 dark:border-white/10 dark:bg-[#1C1C1C]">
         <div className="w-44 sm:w-52 shrink-0 space-y-2.5">
-          <div className="shadow-lg rounded-[6px]">
+          <div className="rounded-[2px] border border-[#DDE4EC]/70 dark:border-white/10">
             <BookCover
               book={book}
               priority
@@ -276,7 +276,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                 href={coverInfo.sourceUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex w-fit items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 text-[11px] font-semibold text-[#006EB5] transition-colors hover:bg-[#EAF2F8] hover:text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A] dark:hover:bg-[#323232]"
+                className="inline-flex w-fit items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 text-[11px] font-semibold text-[#006EB5] transition-colors hover:bg-[#EAF2F8] hover:text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#7CC4FA] dark:hover:bg-[#323232]"
               >
                 <span>
                   {coverInfo.source === 'yes24'
@@ -292,7 +292,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
         <div className="flex-1 min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B] dark:text-[#A7A7A7]">
             <span
-              className="inline-block h-2.5 w-2.5 rounded-full border border-black/15"
+              className="inline-block h-2.5 w-2.5 rounded-[2px] border border-black/15"
               style={{ backgroundColor: kdcColor }}
             />
             <span className="font-semibold text-[#183B60] dark:text-[#F5F5F5]">
@@ -320,7 +320,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
           </div>
 
           {/* All Authors linked to the book */}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {bookAuthors.length === 0 ? (
               <span className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
                 등록된 작가 정보 없음
@@ -336,7 +336,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                     onClick={() =>
                       onNavigate({ name: 'author', authorId: targetAuthorId })
                     }
-                    className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#EAF2F8] py-1 pl-1 pr-3 text-xs font-semibold text-[#183B60] transition-colors hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+                    className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] py-1 pl-1.5 pr-3 text-xs font-semibold text-[#183B60] transition-colors hover:border-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
                   >
                     <div className="h-6 w-6">
                       <AuthorAvatar author={author} textClass="text-[11px]" />
@@ -354,7 +354,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
           </div>
 
           {book.description && (
-            <p className="max-w-2xl text-sm leading-relaxed text-[#212529] dark:text-[#D4D4D4]">
+            <p className="max-w-2xl text-sm leading-relaxed text-[#334155] dark:text-[#D4D4D4]">
               {book.description}
             </p>
           )}
@@ -394,11 +394,11 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
           </div>
 
           {/* Primary Actions */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2.5 pt-2">
             <button
               type="button"
               onClick={() => onQuickAddLibrary(book)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white transition-transform hover:scale-[1.02] hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="inline-flex items-center gap-2 rounded-sm bg-[#006EB5] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
             >
               <BookmarkPlus className="h-4 w-4" />
               <span>라이브러리에 추가</span>
@@ -414,7 +414,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                 setLogError(null);
                 setShowLogForm((prev) => !prev);
               }}
-              className="inline-flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-5 py-2.5 text-sm font-semibold text-[#183B60] transition-colors hover:bg-[#EAF2F8] dark:border-white/25 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+              className="inline-flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-semibold text-[#183B60] transition-colors hover:bg-[#EAF2F8] dark:border-white/20 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
             >
               <BookOpenCheck className="h-4 w-4" />
               <span>독서 기록 등록</span>
@@ -429,10 +429,10 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                 }
                 onToggleWishlist(book.bookId);
               }}
-              className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-sm px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isWishlisted
                   ? 'border border-[#C62828]/40 bg-[#C62828]/10 text-[#C62828] dark:border-[#C9F56A] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]'
-                  : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#D4D4D4] dark:hover:text-[#F5F5F5]'
+                  : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#D4D4D4] dark:hover:text-[#F5F5F5]'
               }`}
             >
               <Heart
@@ -446,7 +446,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
             <button
               type="button"
               onClick={handleShare}
-              className="inline-flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-medium text-[#64748B] hover:text-[#183B60] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="inline-flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm font-medium text-[#64748B] hover:text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               {copied ? (
                 <Check className="h-4 w-4 text-[#287A50] dark:text-[#C9F56A]" />
@@ -469,7 +469,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
       {showLogForm && (
         <form
           onSubmit={(e) => void handleSubmitLog(e)}
-          className="rounded-lg bg-white p-6 border border-[#DDE4EC] space-y-4 shadow-xs dark:bg-[#1E1E1E] dark:border-white/10"
+          className="rounded-sm bg-white p-6 border border-[#DDE4EC] space-y-4 dark:bg-[#1E1E1E] dark:border-white/10"
         >
           <div className="flex items-center justify-between">
             <div>
@@ -484,7 +484,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
               type="button"
               disabled={submittingLog}
               onClick={() => setShowLogForm(false)}
-              className="text-xs text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               닫기
             </button>
@@ -506,7 +506,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                   setReadDate(e.target.value);
                   if (logError) setLogError(null);
                 }}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm font-mono-num text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm font-mono-num text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
               />
             </div>
             <div>
@@ -520,7 +520,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
                   setReadingSource(e.target.value as ReadingSource);
                   if (logError) setLogError(null);
                 }}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-2 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <option value="personal">개인 소장·직접 읽음</option>
                 <option value="borrowed">도서관 대출</option>
@@ -530,7 +530,7 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
           </div>
 
           {logError && (
-            <div className="flex items-start gap-2 rounded-lg border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+            <div className="flex items-start gap-2 rounded-sm border border-[#C62828]/30 bg-[#C62828]/10 px-3 py-2 text-xs font-medium text-[#C62828] dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{logError}</span>
             </div>
@@ -541,14 +541,14 @@ export const BookDetailPage: React.FC<BookDetailPageProps> = ({
               type="button"
               disabled={submittingLog}
               onClick={() => setShowLogForm(false)}
-              className="rounded-full px-4 py-2 text-xs font-medium text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+              className="rounded-sm border border-[#DDE4EC] px-4 py-2 text-xs font-medium text-[#64748B] hover:text-[#183B60] dark:border-white/15 dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={submittingLog}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-6 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
             >
               {submittingLog && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               <span>기록 저장</span>

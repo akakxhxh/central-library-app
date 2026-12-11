@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Award,
   BookOpen,
   ChevronDown,
   Compass,
@@ -10,7 +11,6 @@ import {
   Lock,
   MessageSquareText,
   Plus,
-  Sparkles,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -34,6 +34,7 @@ interface LeftSidebarProps {
   onLoadMoreSavedLibraries?: () => void;
   books: Book[];
   mobileOpen: boolean;
+  showDesktop?: boolean;
   onCloseMobile: () => void;
   onNavigate: (route: AppRoute) => void;
   onOpenCreateLibrary: () => void;
@@ -55,6 +56,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onLoadMoreSavedLibraries,
   books,
   mobileOpen,
+  showDesktop = true,
   onCloseMobile,
   onNavigate,
   onOpenCreateLibrary,
@@ -134,7 +136,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
     {
       id: 'wrapped',
       label: '연말 독서 결산',
-      icon: <Sparkles className="h-4.5 w-4.5" />,
+      icon: <Award className="h-4.5 w-4.5" />,
       route: { name: 'wrapped' },
       active: currentRoute.name === 'wrapped',
       accent: true,
@@ -142,11 +144,17 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   ];
 
   const renderSidebarContent = (isMobileDrawer: boolean) => (
-    <div className="flex h-full flex-col gap-2">
-      {/* Top Primary Navigation Card */}
+    <div
+      className={`flex flex-col gap-3 short:gap-2 ${
+        isMobileDrawer
+          ? 'min-h-full'
+          : 'h-full compact-h:h-auto compact-h:min-h-full'
+      }`}
+    >
+      {/* Top Primary Navigation */}
       <nav
         aria-label="빠른 탐색 메뉴"
-        className="rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] p-2.5 flex flex-col gap-0.5 dark:border-white/5 dark:bg-[#141414]"
+        className="shrink-0 rounded-sm border border-[#DDE4EC] bg-white p-2 short:p-1.5 flex flex-col gap-0.5 short:gap-0 dark:border-white/10 dark:bg-[#141414]"
       >
         {isMobileDrawer && (
           <div className="flex items-center justify-between px-2 py-1.5 mb-1 border-b border-[#DDE4EC] dark:border-white/10">
@@ -156,7 +164,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="rounded-full p-1 text-[#64748B] hover:bg-white/80 hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
+              className="rounded-sm p-1 text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#F5F5F5]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -168,23 +176,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
             key={item.id}
             type="button"
             onClick={() => handleNav(item.route)}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-semibold transition-colors whitespace-nowrap border-l-2 ${
+            className={`flex w-full items-center gap-3 rounded-sm px-3 py-2.5 short:py-1.5 text-[13.5px] font-medium transition-colors whitespace-nowrap ${
               item.active
-                ? item.accent
-                  ? 'border-[#3445B4] bg-[#D5E7F5] text-[#3445B4] font-bold dark:border-[#C9F56A] dark:bg-[#252525] dark:text-[#C9F56A]'
-                  : 'border-[#006EB5] bg-[#D5E7F5] text-[#006EB5] font-bold dark:border-[#C9F56A] dark:bg-[#252525] dark:text-[#F5F5F5]'
-                : item.accent
-                  ? 'border-transparent text-[#3445B4] hover:bg-white/70 dark:text-[#C9F56A]/90 dark:hover:bg-[#1E1E1E] dark:hover:text-[#C9F56A]'
-                  : 'border-transparent text-[#212529] hover:bg-white/70 hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:bg-[#1E1E1E] dark:hover:text-[#F5F5F5]'
+                ? 'bg-[#EAF2F8] text-[#183B60] font-bold dark:bg-[#1E2A3A] dark:text-[#7CC4FA]'
+                : 'text-[#334155] hover:bg-[#F5F7FA] hover:text-[#006EB5] dark:text-[#D4D4D4] dark:hover:bg-[#1E1E1E] dark:hover:text-[#F5F5F5]'
             }`}
           >
-            <span className="shrink-0">{item.icon}</span>
+            <span className={`shrink-0 ${item.active ? 'text-[#006EB5] dark:text-[#7CC4FA]' : 'text-[#64748B] dark:text-[#A7A7A7]'}`}>
+              {item.icon}
+            </span>
             <span className="truncate">{item.label}</span>
-            {item.accent && (
-              <span className="ml-auto font-display text-[10px] font-bold tracking-wide text-[#3445B4] dark:text-[#C9F56A]/85">
-                Wrapped
-              </span>
-            )}
           </button>
         ))}
 
@@ -199,7 +200,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               return (
                 <div
                   key={group.id}
-                  className="rounded-lg border border-[#DDE4EC] bg-white dark:border-white/5 dark:bg-[#1A1A1A]"
+                  className="rounded-sm border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]"
                 >
                   <button
                     type="button"
@@ -218,14 +219,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                     />
                   </button>
                   {expanded && (
-                    <div className="px-3 pb-2 space-y-1">
+                    <div className="border-t border-[#DDE4EC] px-2 py-1.5 space-y-0.5 dark:border-white/10">
                       {group.columns.flatMap((col) =>
                         col.items.map((sub) => (
                           <button
                             key={sub.label}
                             type="button"
                             onClick={() => handleNav(sub.route)}
-                            className="block w-full rounded px-2 py-1 text-left text-xs text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:bg-[#252525] dark:hover:text-[#C9F56A]"
+                            className="block w-full rounded-sm px-2 py-1.5 text-left text-xs text-[#334155] hover:bg-[#F5F7FA] hover:text-[#006EB5] dark:text-[#D4D4D4] dark:hover:bg-[#252525] dark:hover:text-[#7CC4FA]"
                           >
                             {sub.label}
                           </button>
@@ -240,15 +241,19 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         )}
       </nav>
 
-      {/* Bottom Personal Library Card */}
-      <div className="flex flex-1 min-h-0 flex-col rounded-xl border border-[#DDE4EC] bg-[#EAF2F8] dark:border-white/5 dark:bg-[#141414]">
-        <div className="flex items-center justify-between px-4 pt-3.5 pb-2.5">
+      {/* Bottom Personal Library Section */}
+      <div
+        className={`flex flex-1 flex-col rounded-sm border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#141414] ${
+          isMobileDrawer ? '' : 'min-h-0 compact-h:min-h-fit'
+        }`}
+      >
+        <div className="shrink-0 flex items-center justify-between border-b border-[#DDE4EC] px-4 py-3 short:px-3.5 short:py-2 dark:border-white/10">
           <button
             type="button"
             onClick={() => handleNav({ name: 'libraries' })}
-            className="flex items-center gap-2 text-[14px] font-bold text-[#183B60] transition-colors hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5] whitespace-nowrap"
+            className="flex items-center gap-2 text-[14px] font-bold text-[#183B60] transition-colors hover:text-[#006EB5] dark:text-[#F5F5F5] dark:hover:text-[#7CC4FA] whitespace-nowrap"
           >
-            <Library className="h-4.5 w-4.5 text-[#006EB5] dark:text-current" />
+            <Library className="h-4.5 w-4.5 text-[#006EB5] dark:text-[#7CC4FA]" />
             <span>내 라이브러리</span>
           </button>
 
@@ -261,15 +266,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 onOpenCreateLibrary();
               }
             }}
-            className="flex items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 py-1 text-xs font-semibold text-[#183B60] transition-colors hover:bg-[#D5E7F5] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232] whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 text-xs font-semibold text-[#183B60] transition-colors hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#202020] dark:text-[#F5F5F5] dark:hover:bg-[#2B2B2B] whitespace-nowrap shrink-0"
           >
-            <Plus className="h-3.5 w-3.5 text-[#006EB5] dark:text-current" />
+            <Plus className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#7CC4FA]" />
             <span>만들기</span>
           </button>
         </div>
 
         {currentUser && (
-          <div className="flex items-center gap-1.5 px-3 pb-2.5">
+          <div className="shrink-0 flex items-center border-b border-[#DDE4EC] px-3 dark:border-white/10">
             {(
               [
                 { key: 'all', label: '전체' },
@@ -281,10 +286,10 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 key={tab.key}
                 type="button"
                 onClick={() => setLibraryTab(tab.key)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`border-b-2 px-2.5 py-2 short:py-1.5 text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   libraryTab === tab.key
-                    ? 'bg-[#006EB5] text-white dark:bg-[#F5F5F5] dark:text-[#080808]'
-                    : 'bg-white text-[#212529] border border-[#DDE4EC] hover:bg-[#D5E7F5] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#303030]'
+                    ? 'border-[#006EB5] text-[#183B60] dark:border-[#7CC4FA] dark:text-[#7CC4FA]'
+                    : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
                 }`}
               >
                 {tab.label}
@@ -293,10 +298,16 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto library-scroll px-2.5 pb-3 space-y-3">
+        <div
+          className={`flex-1 px-2.5 py-3 short:py-2 space-y-3 short:space-y-2 ${
+            isMobileDrawer
+              ? ''
+              : 'min-h-0 overflow-y-auto library-scroll compact-h:min-h-fit compact-h:overflow-visible'
+          }`}
+        >
           {!currentUser ? (
             <div className="space-y-3 pt-1">
-              <div className="rounded-lg border border-[#DDE4EC] bg-white p-3.5 dark:border-white/5 dark:bg-[#202020]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#1B1B1B]">
                 <p className="text-[13px] font-bold text-[#183B60] dark:text-[#F5F5F5]">
                   첫 번째 라이브러리를 만드세요.
                 </p>
@@ -306,13 +317,13 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAuth('login')}
-                  className="mt-3 rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#183B60] dark:bg-[#F5F5F5] dark:text-[#080808] dark:hover:bg-white"
+                  className="mt-3 rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#183B60]"
                 >
                   새 라이브러리 생성
                 </button>
               </div>
 
-              <div className="rounded-lg border border-[#DDE4EC] bg-white p-3.5 dark:border-white/5 dark:bg-[#202020]">
+              <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 dark:border-white/10 dark:bg-[#1B1B1B]">
                 <p className="text-[13px] font-bold text-[#183B60] dark:text-[#F5F5F5]">
                   독서문화 프로그램에 참여하세요.
                 </p>
@@ -322,7 +333,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => handleNav({ name: 'programs', view: 'list' })}
-                  className="mt-3 rounded-full border border-[#006EB5] bg-[#EAF2F8] px-4 py-1.5 text-xs font-bold text-[#006EB5] transition-colors hover:bg-[#006EB5] hover:text-white dark:border-transparent dark:bg-[#F5F5F5] dark:text-[#080808]"
+                  className="mt-3 rounded-sm border border-[#006EB5] bg-white px-4 py-1.5 text-xs font-bold text-[#006EB5] transition-colors hover:bg-[#006EB5] hover:text-white dark:border-white/20 dark:bg-[#252525] dark:text-[#7CC4FA]"
                 >
                   프로그램 보기
                 </button>
@@ -340,7 +351,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       아직 만든 라이브러리가 없습니다.
                     </p>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="divide-y divide-[#DDE4EC]/70 dark:divide-white/5">
                       {myLibraries.map((lib) => {
                         const isActive =
                           currentRoute.name === 'library' &&
@@ -350,21 +361,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             key={lib.libraryId}
                             type="button"
                             onClick={() => handleNav({ name: 'library', libraryId: lib.libraryId })}
-                            className={`flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors ${
+                            className={`flex w-full items-center gap-3 rounded-sm p-2 short:p-1.5 text-left transition-colors ${
                               isActive
-                                ? 'bg-[#D5E7F5] dark:bg-[#252525]'
-                                : 'hover:bg-white/80 dark:hover:bg-[#1E1E1E]'
+                                ? 'bg-[#EAF2F8] dark:bg-[#1E2A3A]'
+                                : 'hover:bg-[#F5F7FA] dark:hover:bg-[#1E1E1E]'
                             }`}
                           >
-                            <div className="h-10 w-10 shrink-0">
+                            <div className="h-10 w-10 short:h-9 short:w-9 shrink-0">
                               <LibraryCover library={lib} books={books} />
                             </div>
                             <div className="min-w-0 flex-1">
                               <p
                                 className={`truncate text-[13px] font-semibold ${
                                   isActive
-                                    ? 'text-[#006EB5] font-bold dark:text-[#F5F5F5]'
-                                    : 'text-[#212529] dark:text-[#F5F5F5]'
+                                    ? 'text-[#006EB5] font-bold dark:text-[#7CC4FA]'
+                                    : 'text-[#334155] dark:text-[#F5F5F5]'
                                 }`}
                               >
                                 {lib.title}
@@ -386,7 +397,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           type="button"
                           disabled={loadingMoreMyLibraries}
                           onClick={onLoadMoreMyLibraries}
-                          className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#D5E7F5] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#C9F56A] dark:hover:bg-[#2B2B2B]"
+                          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#7CC4FA] dark:hover:bg-[#2B2B2B]"
                         >
                           {loadingMoreMyLibraries && <Loader2 className="h-3 w-3 animate-spin" />}
                           <span>
@@ -400,7 +411,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
               )}
 
               {(libraryTab === 'all' || libraryTab === 'saved') && (
-                <div>
+                <div className="pt-2 border-t border-[#DDE4EC] dark:border-white/10">
                   <p className="px-2 pb-1.5 text-[11px] font-semibold text-[#64748B] dark:text-[#A7A7A7]">
                     저장한 라이브러리 ({(savedLibrariesTotal ?? savedLibraries.length).toLocaleString()})
                   </p>
@@ -409,7 +420,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                       공개 서재를 저장해 이곳에 모아보세요.
                     </p>
                   ) : (
-                    <div className="space-y-1">
+                    <div className="divide-y divide-[#DDE4EC]/70 dark:divide-white/5">
                       {savedLibraries.map((lib) => {
                         const isActive =
                           currentRoute.name === 'library' &&
@@ -419,21 +430,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                             key={lib.libraryId}
                             type="button"
                             onClick={() => handleNav({ name: 'library', libraryId: lib.libraryId })}
-                            className={`flex w-full items-center gap-3 rounded-lg p-2 text-left transition-colors ${
+                            className={`flex w-full items-center gap-3 rounded-sm p-2 short:p-1.5 text-left transition-colors ${
                               isActive
-                                ? 'bg-[#D5E7F5] dark:bg-[#252525]'
-                                : 'hover:bg-white/80 dark:hover:bg-[#1E1E1E]'
+                                ? 'bg-[#EAF2F8] dark:bg-[#1E2A3A]'
+                                : 'hover:bg-[#F5F7FA] dark:hover:bg-[#1E1E1E]'
                             }`}
                           >
-                            <div className="h-10 w-10 shrink-0">
+                            <div className="h-10 w-10 short:h-9 short:w-9 shrink-0">
                               <LibraryCover library={lib} books={books} />
                             </div>
                             <div className="min-w-0 flex-1">
                               <p
                                 className={`truncate text-[13px] font-semibold ${
                                   isActive
-                                    ? 'text-[#006EB5] font-bold dark:text-[#F5F5F5]'
-                                    : 'text-[#212529] dark:text-[#F5F5F5]'
+                                    ? 'text-[#006EB5] font-bold dark:text-[#7CC4FA]'
+                                    : 'text-[#334155] dark:text-[#F5F5F5]'
                                 }`}
                               >
                                 {lib.title}
@@ -450,7 +461,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                           type="button"
                           disabled={loadingMoreSavedLibraries}
                           onClick={onLoadMoreSavedLibraries}
-                          className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#DDE4EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#D5E7F5] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#C9F56A] dark:hover:bg-[#2B2B2B]"
+                          className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1.5 text-[11px] font-semibold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#202020] dark:text-[#7CC4FA] dark:hover:bg-[#2B2B2B]"
                         >
                           {loadingMoreSavedLibraries && <Loader2 className="h-3 w-3 animate-spin" />}
                           <span>
@@ -467,7 +478,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         </div>
 
         {/* Quiet Sidebar Footer Links */}
-        <div className="border-t border-[#DDE4EC] dark:border-white/5 px-4 py-3 text-[11px] text-[#64748B] dark:text-[#A7A7A7] space-y-2">
+        <div className="shrink-0 border-t border-[#DDE4EC] dark:border-white/5 px-4 py-3 short:px-3.5 short:py-2 text-[11px] text-[#64748B] dark:text-[#A7A7A7] space-y-2 short:space-y-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button
               type="button"
@@ -501,9 +512,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block w-[264px] shrink-0 h-full">
-        {renderSidebarContent(false)}
-      </aside>
+      {showDesktop && (
+        <aside className="hidden lg:block w-[264px] shrink-0 h-full overflow-y-auto library-scroll">
+          {renderSidebarContent(false)}
+        </aside>
+      )}
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">

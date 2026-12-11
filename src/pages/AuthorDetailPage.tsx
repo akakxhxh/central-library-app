@@ -219,27 +219,27 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   return (
     <div className="space-y-8 pb-12">
       {/* Author Hero Banner */}
-      <div className="relative overflow-hidden rounded-xl shadow-sm">
+      <div className="relative overflow-hidden rounded-sm border border-[#DDE4EC] dark:border-white/10">
         <div
           className="absolute inset-0"
           style={{
             background: `linear-gradient(135deg, ${activeAuthor.representativeColor} 0%, #183B60 100%)`,
           }}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#183B60]/45 via-[#183B60]/70 to-[#183B60]/95 dark:to-[#141414]/95" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#183B60]/50 via-[#183B60]/75 to-[#183B60]/95 dark:to-[#141414]/95" />
 
         <div className="relative z-10 px-6 pt-6 pb-8 text-white">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'explore', tab: 'authors' })}
-            className="mb-8 inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/60"
+            className="mb-8 inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/60"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>작가 목록</span>
           </button>
 
           <div className="flex flex-col sm:flex-row sm:items-end gap-6">
-            <div className="h-28 w-28 sm:h-36 sm:w-36 shrink-0 shadow-2xl rounded-full ring-2 ring-white/25">
+            <div className="h-28 w-28 sm:h-36 sm:w-36 shrink-0 rounded-full ring-2 ring-white/30">
               <AuthorAvatar
                 author={activeAuthor}
                 textClass="text-5xl"
@@ -256,7 +256,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                   ? ` · 이명 ID ${redirectMeta.fromAuthorId} → 대표 전거 ID ${redirectMeta.canonicalAuthorId} 통합`
                   : ''}
               </p>
-              <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white">
+              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white">
                 {activeAuthor.name}
               </h1>
               {(activeAuthor.originalName || lifeSpanLabel) && (
@@ -322,7 +322,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                 isbn: authorBooks[0].isbn,
               })
             }
-            className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white transition-transform hover:scale-[1.03] hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            className="rounded-sm bg-[#006EB5] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
           >
             대표 소장 도서 보기
           </button>
@@ -331,7 +331,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
         <button
           type="button"
           onClick={() => onToggleFavoriteAuthor(activeAuthor.authorId)}
-          className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-sm px-5 py-2.5 text-sm font-semibold transition-colors ${
             isFavorite
               ? 'border border-[#C62828]/40 bg-[#C62828]/10 text-[#C62828] dark:border-[#C9F56A] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A]'
               : 'border border-[#DDE4EC] bg-white text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/25 dark:bg-transparent dark:text-[#F5F5F5] dark:hover:border-white/50'
@@ -354,7 +354,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
 
       {/* Verified Author Authority Metadata (rendered strictly from non-null DB authority records) */}
       {hasAuthorityMeta && (
-        <section className="rounded-xl border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#181818]">
+        <section className="rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#181818]">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DDE4EC] dark:border-white/10">
             <div>
               <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -370,7 +370,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                   href={wikidataLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#7CC4FA]"
                 >
                   <span>Wikidata {activeAuthor.wikidataId}</span>
                   <ExternalLink className="h-3 w-3" />
@@ -381,14 +381,14 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                   href={lcLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#7CC4FA]"
                 >
                   <span>LC {activeAuthor.lcAuthorityId}</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               )}
               {activeAuthor.nlAuthorityId && (
-                <span className="inline-flex items-center rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]">
+                <span className="inline-flex items-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-mono-num font-medium text-[#183B60] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]">
                   NL {activeAuthor.nlAuthorityId}
                 </span>
               )}
@@ -397,7 +397,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                   href={safeSourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-md border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#C9F56A]"
+                  className="inline-flex items-center gap-1 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2.5 py-1 font-medium text-[#006EB5] hover:bg-[#EAF2F8] dark:border-white/15 dark:bg-[#252525] dark:text-[#7CC4FA]"
                 >
                   <span>전거 출처</span>
                   <ExternalLink className="h-3 w-3" />
@@ -415,10 +415,10 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                 {activeAuthor.verifiedVariants.map((variant) => (
                   <span
                     key={variant.authorId}
-                    className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs ${
+                    className={`inline-flex items-center gap-1 rounded-sm border px-2.5 py-1 text-xs ${
                       variant.variantType === 'preferred'
                         ? 'border-[#006EB5]/40 bg-[#EAF2F8] font-semibold text-[#183B60] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]'
-                        : 'border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] dark:border-white/10 dark:bg-[#202020] dark:text-[#D4D4D4]'
+                        : 'border-[#DDE4EC] bg-[#F5F7FA] text-[#334155] dark:border-white/10 dark:bg-[#202020] dark:text-[#D4D4D4]'
                     }`}
                   >
                     <span>{variant.name}</span>
@@ -441,11 +441,11 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
           작가의 주요 소장 도서 (대출 횟수순)
         </h2>
         {authorBooks.length === 0 ? (
-          <div className="rounded-xl border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/5 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1D1D1D] dark:text-[#A7A7A7]">
             연결된 소장 도서가 없습니다.
           </div>
         ) : (
-          <div className="divide-y divide-[#DDE4EC] rounded-lg border border-[#DDE4EC] bg-white shadow-xs dark:divide-white/5 dark:border-transparent dark:bg-[#181818]">
+          <div className="divide-y divide-[#DDE4EC] rounded-sm border border-[#DDE4EC] bg-white dark:divide-white/10 dark:border-white/10 dark:bg-[#181818]">
             {authorBooks.slice(0, 10).map((book, idx) => (
               <div
                 key={book.isbn}
@@ -497,7 +497,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                       e.stopPropagation();
                       onQuickAddLibrary(book);
                     }}
-                    className="rounded-full p-2 text-[#64748B] hover:bg-[#D5E7F5] hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#C9F56A]"
+                    className="rounded-sm p-2 text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:bg-white/10 dark:hover:text-[#C9F56A]"
                   >
                     <BookmarkPlus className="h-4 w-4" />
                   </button>
@@ -540,7 +540,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 <span>이전</span>
@@ -552,7 +552,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 <span>다음</span>
                 <ChevronRight className="h-3.5 w-3.5" />

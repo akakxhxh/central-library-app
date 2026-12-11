@@ -162,7 +162,7 @@ export const BookCover: React.FC<BookCoverProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative aspect-[2/3] w-full overflow-hidden rounded-[6px] border border-black/10 dark:border-white/10 select-none ${
+      className={`relative aspect-[2/3] w-full overflow-hidden rounded-[2px] border border-black/10 dark:border-white/10 select-none ${
         activeUrl && imgLoaded ? 'bg-[#F4F6F9] dark:bg-[#1E1E1E]' : ''
       } ${className}`}
       style={activeUrl && imgLoaded ? undefined : { backgroundColor: baseColor }}

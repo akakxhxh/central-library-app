@@ -80,7 +80,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ name: 'home' })}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#212529] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-[#252525]"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>이용자 홈페이지로 돌아가기</span>
@@ -88,8 +88,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       </div>
 
       {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+      <div className="border border-[#DDE4EC] bg-white grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1B1B1B] dark:divide-white/10">
+        <div className="p-4">
           <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">보유 장서 (실제 기준 규모)</p>
           <p className="mt-1 font-mono-num text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
             {totals.books.toLocaleString()}종
@@ -98,7 +98,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             작가 {totals.authors.toLocaleString()}건
           </p>
         </div>
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <div className="p-4">
           <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">시연용 가상 이용자</p>
           <p className="mt-1 font-mono-num text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
             {totals.members}명
@@ -107,14 +107,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             생성 라이브러리 {totals.libraries}개
           </p>
         </div>
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <div className="p-4">
           <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">시연 기간 대출 기록 (1~11월)</p>
           <p className="mt-1 font-mono-num text-2xl font-extrabold text-[#006EB5] dark:text-[#C9F56A]">
             {totals.loans.toLocaleString()}건
           </p>
           <p className="mt-1 text-[11px] text-[#64748B] dark:text-[#A7A7A7]">가상 시뮬레이션 집계</p>
         </div>
-        <div className="rounded-lg border border-[#DDE4EC] bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <div className="p-4">
           <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">이용자 직접 독서 기록</p>
           <p className="mt-1 font-mono-num text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
             {totals.readingLogs.toLocaleString()}건
@@ -127,7 +127,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Row 1: Monthly Activity Line Chart + KDC Holdings Donut Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 rounded-lg border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <section className="lg:col-span-7 rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1B1B1B]">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -221,7 +221,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </section>
 
         {/* KDC Holdings Donut Chart */}
-        <section className="lg:col-span-5 rounded-lg border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <section className="lg:col-span-5 rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1B1B1B]">
           <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
             분야별 장서 보유 현황 (KDC 10대 분류)
           </h2>
@@ -277,7 +277,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {/* Row 2: KDC Usage Bar Chart + Favorite Authors Rank + Age Group Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* KDC Usage Bar Chart */}
-        <section className="lg:col-span-5 rounded-lg border border-[#DDE4EC] bg-white p-5 space-y-3 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+        <section className="lg:col-span-5 rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-3 dark:border-white/10 dark:bg-[#1B1B1B]">
           <div>
             <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
               분야별 도서 이용 현황 (시연 대출 분포)
@@ -300,9 +300,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       {cat.loanCount}건 ({usagePct.toFixed(1)}%)
                     </span>
                   </div>
-                  <div className="h-2 w-full rounded-full bg-[#EAF2F8] overflow-hidden dark:bg-[#252525]">
+                  <div className="h-2 w-full rounded-none bg-[#EAF2F8] overflow-hidden dark:bg-[#252525]">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-none"
                       style={{
                         width: `${Math.min(100, usagePct * 4.5)}%`,
                         backgroundColor: cat.color,
@@ -317,7 +317,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
         {/* Favorite Authors & Age Group Preferences */}
         <section className="lg:col-span-7 space-y-6">
-          <div className="rounded-lg border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1B1B1B]">
             <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
               이용자 선호 작가 순위 (시연 데이터)
             </h2>
@@ -368,7 +368,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#DDE4EC] bg-white p-5 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1B1B1B]">
             <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
               연령대별 선호 작가 및 주요 관심 분야
             </h2>
@@ -406,7 +406,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       </div>
 
       {/* Row 3: Collection Demand & Acquisition Review Table */}
-      <section className="rounded-lg border border-[#DDE4EC] bg-white p-5 space-y-4 shadow-xs dark:border-white/10 dark:bg-[#1B1B1B]">
+      <section className="rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-4 dark:border-white/10 dark:bg-[#1B1B1B]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -429,10 +429,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setDemandFilter(tab.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-sm px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                   demandFilter === tab.id
-                    ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
+                    ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                    : 'border border-[#DDE4EC] bg-[#F5F7FA] text-[#212529] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
                 }`}
               >
                 {tab.label}

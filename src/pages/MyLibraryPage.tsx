@@ -93,22 +93,82 @@ interface MyLibraryPageProps {
 
 const MY_LIBRARY_RECORDS_PAGE_SIZE = 15;
 
-const TAB_ITEMS: { id: MyLibraryTab; label: string }[] = [
-  { id: 'overview', label: '회원 기본정보' },
-  { id: 'recommendations', label: '맞춤형 추천' },
-  { id: 'loans', label: '대출·반납 기록' },
-  { id: 'reservations', label: '예약·연장 현황' },
-  { id: 'hope', label: '희망도서 신청 현황' },
-  { id: 'wishlist', label: '관심 도서' },
-  { id: 'authors', label: '선호 작가' },
-  { id: 'libraries', label: '내 라이브러리' },
-  { id: 'saved', label: '저장한 라이브러리' },
-  { id: 'logs', label: '독서 기록' },
-  { id: 'communities', label: '가입 커뮤니티' },
-  { id: 'activity', label: '글·댓글·좋아요' },
-  { id: 'programs', label: '프로그램 참여' },
-  { id: 'settings', label: '개인정보·설정' },
+type PrimaryNavGroupId = 'profile' | 'usage' | 'reading' | 'libraries' | 'community';
+
+interface SecondaryNavItem {
+  id: Exclude<MyLibraryTab, 'activity'> | 'wrapped-link';
+  label: string;
+}
+
+interface PrimaryNavGroup {
+  id: PrimaryNavGroupId;
+  label: string;
+  items: SecondaryNavItem[];
+}
+
+const PRIMARY_NAV_GROUPS: PrimaryNavGroup[] = [
+  {
+    id: 'profile',
+    label: '회원정보',
+    items: [
+      { id: 'overview', label: '회원 기본정보' },
+      { id: 'settings', label: '개인정보 설정' },
+    ],
+  },
+  {
+    id: 'usage',
+    label: '도서관 이용',
+    items: [
+      { id: 'loans', label: '대출·반납 기록' },
+      { id: 'reservations', label: '예약·연장 현황' },
+      { id: 'hope', label: '희망도서 신청 현황' },
+      { id: 'wishlist', label: '관심 도서' },
+      { id: 'programs', label: '신청 프로그램' },
+    ],
+  },
+  {
+    id: 'reading',
+    label: '나의 독서',
+    items: [
+      { id: 'recommendations', label: '맞춤형 추천' },
+      { id: 'authors', label: '선호 작가' },
+      { id: 'logs', label: '독서 기록' },
+      { id: 'wrapped-link', label: '연말 독서 결산' },
+    ],
+  },
+  {
+    id: 'libraries',
+    label: '라이브러리',
+    items: [
+      { id: 'libraries', label: '내 라이브러리' },
+      { id: 'saved', label: '저장한 라이브러리' },
+    ],
+  },
+  {
+    id: 'community',
+    label: '커뮤니티 활동',
+    items: [
+      { id: 'communities', label: '가입 커뮤니티' },
+      { id: 'posts', label: '작성한 글' },
+      { id: 'comments', label: '작성한 댓글' },
+      { id: 'likes', label: '좋아요' },
+    ],
+  },
 ];
+
+function normalizeMyLibraryTab(rawTab: MyLibraryTab): Exclude<MyLibraryTab, 'activity'> {
+  return rawTab === 'activity' ? 'posts' : rawTab;
+}
+
+function getPrimaryGroupForTab(
+  activeTab: Exclude<MyLibraryTab, 'activity'>
+): PrimaryNavGroup {
+  return (
+    PRIMARY_NAV_GROUPS.find((group) =>
+      group.items.some((item) => item.id === activeTab)
+    ) ?? PRIMARY_NAV_GROUPS[0]
+  );
+}
 
 export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   initialTab = 'overview',
@@ -143,7 +203,9 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   onOpenCreateLibrary,
   onOpenAuth,
 }) => {
-  const [tab, setTab] = useState<MyLibraryTab>(initialTab);
+  const [tab, setTab] = useState<Exclude<MyLibraryTab, 'activity'>>(() =>
+    normalizeMyLibraryTab(initialTab)
+  );
   const [editNick, setEditNick] = useState(currentUser?.nickname ?? '');
   const [editAge, setEditAge] = useState<AgeGroup>(currentUser?.ageGroup ?? '20대');
   const [savedToast, setSavedToast] = useState(false);
@@ -159,7 +221,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const [savingFavAuthors, setSavingFavAuthors] = useState(false);
   const [favAuthorsError, setFavAuthorsError] = useState<string | null>(null);
 
-  // Server-paginated Loans & Reading Logs tabs (supports >50 / 100 / 130+ records cleanly)
+  // Server-paginated Loans & Reading Logs tabs
   const [loansPage, setLoansPage] = useState(1);
   const [pagedLoans, setPagedLoans] = useState<LoanRecord[]>([]);
   const [pagedLoansTotal, setPagedLoansTotal] = useState<number | null>(null);
@@ -219,10 +281,10 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   const [myLikedReloadNonce, setMyLikedReloadNonce] = useState(0);
 
   useEffect(() => {
-    setTab(initialTab);
+    setTab(normalizeMyLibraryTab(initialTab));
   }, [initialTab]);
 
-  const handleSelectTab = (nextTab: MyLibraryTab) => {
+  const handleSelectTab = (nextTab: Exclude<MyLibraryTab, 'activity'>) => {
     setTab(nextTab);
     onNavigate({ name: 'my-library', tab: nextTab });
   };
@@ -378,7 +440,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   }, [currentUser?.memberId, tab, myCommunitiesPage, myCommunitiesReloadNonce]);
 
   useEffect(() => {
-    if (!currentUser || tab !== 'activity') return;
+    if (!currentUser || tab !== 'posts') return;
     const controller = new AbortController();
     setLoadingMyPosts(true);
     setMyPostsError(null);
@@ -403,7 +465,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   }, [currentUser?.memberId, tab, myPostsPage, myPostsReloadNonce]);
 
   useEffect(() => {
-    if (!currentUser || tab !== 'activity') return;
+    if (!currentUser || tab !== 'comments') return;
     const controller = new AbortController();
     setLoadingMyComments(true);
     setMyCommentsError(null);
@@ -428,7 +490,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   }, [currentUser?.memberId, tab, myCommentsPage, myCommentsReloadNonce]);
 
   useEffect(() => {
-    if (!currentUser || tab !== 'activity') return;
+    if (!currentUser || tab !== 'likes') return;
     const controller = new AbortController();
     setLoadingMyLiked(true);
     setMyLikedError(null);
@@ -466,8 +528,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   if (!currentUser) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center space-y-5">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#D5E7F5] text-[#006EB5] dark:bg-[#252525] dark:text-[#C9F56A]">
-          <User className="h-8 w-8" />
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
+          <User className="h-7 w-7" />
         </div>
         <h1 className="text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
           나의 도서관은 로그인 후 이용할 수 있습니다
@@ -479,14 +541,14 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           <button
             type="button"
             onClick={() => onOpenAuth('login')}
-            className="rounded-full bg-[#006EB5] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+            className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
           >
             로그인하기
           </button>
           <button
             type="button"
             onClick={() => onOpenAuth('signup')}
-            className="rounded-full border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+            className="rounded-sm border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/15 dark:bg-[#252525] dark:text-[#F5F5F5]"
           >
             회원가입
           </button>
@@ -494,6 +556,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       </div>
     );
   }
+
+  const activePrimaryGroup = getPrimaryGroupForTab(tab);
 
   const myLoans = loans.filter((l) => l.memberId === currentUser.memberId);
   const activeLoans = myLoans.filter((l) => l.status === '대출 중');
@@ -534,23 +598,22 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
   );
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Header Banner */}
-      <div className="rounded-lg bg-white border border-[#DDE4EC] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 shadow-xs dark:bg-[#1C1C1C] dark:border-white/10">
+    <div className="space-y-6 pb-12">
+      {/* Open Institutional Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#DDE4EC] pb-5 dark:border-white/10">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#006EB5] text-2xl font-extrabold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#183B60] text-xl font-extrabold text-white dark:bg-[#C9F56A] dark:text-[#080808]">
             {currentUser.nickname.charAt(0)}
           </div>
           <div>
-            <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#006EB5] dark:text-[#7CC4FA]">
               MY LIBRARY · 중앙도서관 회원
             </p>
-            <h1 className="text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+            <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
               {currentUser.nickname}님의 나의 도서관
             </h1>
             <p className="mt-1 text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
-              {currentUser.email} · {currentUser.ageGroup} · 가입일{' '}
-              {currentUser.joinedAt}
+              {currentUser.email} · {currentUser.ageGroup} · 가입일 {currentUser.joinedAt}
             </p>
           </div>
         </div>
@@ -558,62 +621,104 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
         <button
           type="button"
           onClick={() => onNavigate({ name: 'wrapped' })}
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-gradient-to-r from-[#183B60] to-[#006EB5] px-5 py-2.5 text-xs font-bold text-white hover:opacity-95 dark:from-[#C9F56A] dark:to-[#C9F56A] dark:text-[#080808]"
+          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-sm bg-[#183B60] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
         >
-          <Sparkles className="h-4 w-4" />
+          <Sparkles className="h-3.5 w-3.5" />
           <span>2026 Library Wrapped</span>
         </button>
-      </div>
+      </header>
 
-      {/* Sub-navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-        {TAB_ITEMS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => handleSelectTab(item.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              tab === item.id
-                ? 'bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                : 'border border-[#DDE4EC] bg-white text-[#212529] hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5] dark:hover:bg-[#323232]'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      {/* Two-Tier Hierarchical Navigation (No overflow scroll, no pill capsules) */}
+      <nav aria-label="나의 도서관 메뉴" className="border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#181818]">
+        {/* Primary 5-Group Bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#DDE4EC] dark:divide-white/10">
+          {PRIMARY_NAV_GROUPS.map((group) => {
+            const isPrimaryActive = activePrimaryGroup.id === group.id;
+            const firstTarget = group.items[0];
+            return (
+              <button
+                key={group.id}
+                type="button"
+                aria-current={isPrimaryActive ? 'true' : undefined}
+                onClick={() => {
+                  if (firstTarget && firstTarget.id !== 'wrapped-link') {
+                    handleSelectTab(firstTarget.id);
+                  }
+                }}
+                className={`px-3 py-3 text-center text-xs sm:text-sm font-bold transition-colors ${
+                  isPrimaryActive
+                    ? 'bg-[#183B60] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
+                    : 'bg-white text-[#334155] hover:bg-[#F5F7FA] hover:text-[#183B60] dark:bg-[#181818] dark:text-[#D4D4D4] dark:hover:bg-[#222222]'
+                }`}
+              >
+                {group.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Secondary Underline Sub-Navigation */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#DDE4EC] bg-[#F5F7FA] px-4 py-1 dark:border-white/10 dark:bg-[#141414]">
+          {activePrimaryGroup.items.map((item) => {
+            const isSubActive = item.id !== 'wrapped-link' && tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isSubActive ? 'page' : undefined}
+                onClick={() => {
+                  if (item.id === 'wrapped-link') {
+                    onNavigate({ name: 'wrapped' });
+                  } else {
+                    handleSelectTab(item.id);
+                  }
+                }}
+                className={`relative py-2.5 text-xs font-semibold transition-colors border-b-2 -mb-[1px] ${
+                  isSubActive
+                    ? 'border-[#006EB5] text-[#006EB5] font-bold dark:border-[#C9F56A] dark:text-[#C9F56A]'
+                    : 'border-transparent text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Tab Content */}
       {tab === 'overview' && (
         <section className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {/* Unified 6-Column KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 border border-[#DDE4EC] bg-white divide-y sm:divide-y-0 sm:divide-x divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/10">
             {[
-              { label: '대출 중 도서', val: `${effectiveLoansActiveCount.toLocaleString()} / 7권`, go: 'loans' as MyLibraryTab },
-              { label: '예약 도서', val: `${myReservations.length}건`, go: 'reservations' as MyLibraryTab },
-              { label: '희망도서 신청', val: `${myHopeRequests.length}건`, go: 'hope' as MyLibraryTab },
-              { label: '관심 도서', val: `${myWishlistBooks.length}권`, go: 'wishlist' as MyLibraryTab },
-              { label: '독서 기록', val: `${effectiveLogsTotal.toLocaleString()}건`, go: 'logs' as MyLibraryTab },
-              { label: '신청 프로그램', val: `${myPrograms.length}건`, go: 'programs' as MyLibraryTab },
+              { label: '대출 중 도서', val: `${effectiveLoansActiveCount.toLocaleString()} / 7권`, go: 'loans' as Exclude<MyLibraryTab, 'activity'> },
+              { label: '예약 도서', val: `${myReservations.length}건`, go: 'reservations' as Exclude<MyLibraryTab, 'activity'> },
+              { label: '희망도서 신청', val: `${myHopeRequests.length}건`, go: 'hope' as Exclude<MyLibraryTab, 'activity'> },
+              { label: '관심 도서', val: `${myWishlistBooks.length}권`, go: 'wishlist' as Exclude<MyLibraryTab, 'activity'> },
+              { label: '독서 기록', val: `${effectiveLogsTotal.toLocaleString()}건`, go: 'logs' as Exclude<MyLibraryTab, 'activity'> },
+              { label: '신청 프로그램', val: `${myPrograms.length}건`, go: 'programs' as Exclude<MyLibraryTab, 'activity'> },
             ].map((kpi) => (
               <button
                 key={kpi.label}
                 type="button"
                 onClick={() => handleSelectTab(kpi.go)}
-                className="rounded-lg bg-white border border-[#DDE4EC] p-4 text-left hover:border-[#006EB5]/40 hover:bg-[#EAF2F8]/60 transition-colors shadow-xs dark:bg-[#1A1A1A] dark:border-white/5 dark:hover:bg-[#232323]"
+                className="p-4 text-left transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
               >
-                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                <p className="text-[11px] font-medium text-[#64748B] dark:text-[#A7A7A7]">
                   {kpi.label}
                 </p>
-                <p className="mt-1 font-mono-num text-xl font-extrabold text-[#006EB5] dark:text-[#C9F56A]">
+                <p className="mt-1 font-mono-num text-xl font-extrabold text-[#183B60] dark:text-[#C9F56A]">
                   {kpi.val}
                 </p>
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
-              <div className="flex items-center justify-between">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Active Loans List */}
+            <div className="border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
+              <div className="flex items-center justify-between border-b border-[#DDE4EC] bg-[#F5F7FA] px-4 py-3 dark:border-white/10 dark:bg-[#1E1E1E]">
                 <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                   현재 대출 중인 도서 ({effectiveLoansActiveCount.toLocaleString()})
                 </h2>
@@ -626,77 +731,89 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 </button>
               </div>
               {activeLoans.length === 0 ? (
-                <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                <p className="p-5 text-xs text-[#64748B] dark:text-[#A7A7A7]">
                   {effectiveLoansActiveCount > 0
                     ? `현재 대출 중인 도서 ${effectiveLoansActiveCount}권이 있습니다. 전체 대출 이력 탭에서 확인해 주세요.`
                     : '현재 대출 중인 도서가 없습니다.'}
                 </p>
               ) : (
-                activeLoans.slice(0, 5).map((loan) => {
-                  const book = loan.book ?? books.find((b) => b.bookId === loan.bookId);
-                  if (!book) return null;
-                  return (
-                    <div
-                      key={loan.loanId}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]"
-                    >
-                      <div className="min-w-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onNavigate({ name: 'book', bookId: book.bookId, isbn: book.isbn })
-                          }
-                          className="truncate text-left text-sm font-bold text-[#183B60] hover:underline dark:text-[#F5F5F5]"
-                        >
-                          {book.title}
-                        </button>
-                        <p className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                          대출일: {loan.loanDate} · 읽기 전용 이력
-                        </p>
+                <div className="divide-y divide-[#DDE4EC] dark:divide-white/5">
+                  {activeLoans.slice(0, 5).map((loan) => {
+                    const book = loan.book ?? books.find((b) => b.bookId === loan.bookId);
+                    if (!book) return null;
+                    return (
+                      <div
+                        key={loan.loanId}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate({ name: 'book', bookId: book.bookId, isbn: book.isbn })
+                            }
+                            className="truncate text-left text-sm font-bold text-[#183B60] hover:text-[#006EB5] hover:underline dark:text-[#F5F5F5]"
+                          >
+                            {book.title}
+                          </button>
+                          <p className="font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                            대출일: {loan.loanDate} · 읽기 전용 이력
+                          </p>
+                        </div>
+                        <span className="rounded-sm bg-[#EAF2F8] px-2.5 py-1 text-[11px] font-bold text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A] shrink-0">
+                          {loan.status}
+                        </span>
                       </div>
-                      <span className="rounded-full bg-[#D5E7F5] px-3 py-1 text-[11px] font-bold text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A] shrink-0">
-                        {loan.status}
-                      </span>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
-              <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                회원 기본정보
-              </h2>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">닉네임</p>
-                  <p className="mt-1 font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                    {currentUser.nickname}
-                  </p>
-                </div>
-                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">연령대</p>
-                  <p className="mt-1 font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                    {currentUser.ageGroup}
-                  </p>
-                </div>
-                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">이메일</p>
-                  <p className="mt-1 truncate font-mono-num text-[#183B60] dark:text-[#F5F5F5]">
-                    {currentUser.email}
-                  </p>
-                </div>
-                <div className="rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 dark:border-transparent dark:bg-[#222222]">
-                  <p className="text-[#64748B] dark:text-[#A7A7A7]">선호 작가</p>
-                  <p className="mt-1 font-mono-num font-bold text-[#006EB5] dark:text-[#C9F56A]">
-                    {currentUser.favoriteAuthorIds.length} / 3명
-                  </p>
-                </div>
+            {/* Member Profile Summary Table */}
+            <div className="border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
+              <div className="flex items-center justify-between border-b border-[#DDE4EC] bg-[#F5F7FA] px-4 py-3 dark:border-white/10 dark:bg-[#1E1E1E]">
+                <h2 className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                  회원 기본정보
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleSelectTab('settings')}
+                  className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+                >
+                  개인정보 설정 →
+                </button>
               </div>
+              <dl className="divide-y divide-[#DDE4EC] text-xs dark:divide-white/5">
+                <div className="flex items-center justify-between px-4 py-3">
+                  <dt className="text-[#64748B] dark:text-[#A7A7A7]">닉네임</dt>
+                  <dd className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.nickname}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3">
+                  <dt className="text-[#64748B] dark:text-[#A7A7A7]">연령대</dt>
+                  <dd className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.ageGroup}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 px-4 py-3">
+                  <dt className="shrink-0 text-[#64748B] dark:text-[#A7A7A7]">이메일</dt>
+                  <dd className="truncate font-mono-num text-[#183B60] dark:text-[#F5F5F5]">
+                    {currentUser.email}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between px-4 py-3">
+                  <dt className="text-[#64748B] dark:text-[#A7A7A7]">선호 작가</dt>
+                  <dd className="font-mono-num font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                    {currentUser.favoriteAuthorIds.length} / 3명
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
 
-          <div className="rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1C1C1C]">
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 dark:border-white/10 dark:bg-[#1C1C1C]">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
                 <Sparkles className="h-4 w-4" />
@@ -712,7 +829,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <button
               type="button"
               onClick={() => handleSelectTab('recommendations')}
-              className="self-start sm:self-auto rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
+              className="self-start sm:self-auto rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] whitespace-nowrap shrink-0"
             >
               맞춤형 추천 보기 →
             </button>
@@ -731,8 +848,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       )}
 
       {tab === 'loans' && (
-        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div>
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
                 대출 및 반납 기록 ({effectiveLoansTotal.toLocaleString()}건)
@@ -752,33 +869,33 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               <span>도서관 대출 이력을 불러오는 중...</span>
             </div>
           ) : loansTabError ? (
-            <div className="rounded-lg border border-[#C62828]/30 bg-[#F5F7FA] p-5 text-center space-y-2.5 dark:bg-[#222222]">
+            <div className="rounded-sm border border-[#C62828]/30 bg-[#F5F7FA] p-5 text-center space-y-2.5 dark:bg-[#222222]">
               <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
                 {loansTabError}
               </p>
               <button
                 type="button"
                 onClick={() => setLoansReloadNonce((n) => n + 1)}
-                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
               >
                 다시 불러오기
               </button>
             </div>
           ) : displayedLoans.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+            <p className="border border-[#DDE4EC] bg-white py-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               아직 도서 대출 이력이 없습니다.
             </p>
           ) : (
             <div className="space-y-4">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto border border-[#DDE4EC] bg-white dark:border-white/10 dark:bg-[#1A1A1A]">
                 <table className="w-full text-left border-collapse text-xs sm:text-sm">
                   <thead>
-                    <tr className="border-b border-[#DDE4EC] text-[#64748B] dark:border-white/10 dark:text-[#A7A7A7]">
-                      <th className="py-2.5 pr-3">도서명</th>
+                    <tr className="border-b border-[#DDE4EC] bg-[#F5F7FA] text-[#64748B] dark:border-white/10 dark:bg-[#1E1E1E] dark:text-[#A7A7A7]">
+                      <th className="py-2.5 px-4">도서명</th>
                       <th className="py-2.5 px-3">대출일</th>
                       <th className="py-2.5 px-3">반납일</th>
                       <th className="py-2.5 px-3">상태</th>
-                      <th className="py-2.5 pl-3 text-right">독서 기록</th>
+                      <th className="py-2.5 px-4 text-right">독서 기록</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DDE4EC] dark:divide-white/5">
@@ -787,9 +904,9 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                       return (
                         <tr
                           key={loan.loanId}
-                          className="hover:bg-[#EAF2F8]/60 dark:hover:bg-[#222222]"
+                          className="hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
                         >
-                          <td className="py-3 pr-3 font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                          <td className="py-3 px-4 font-bold text-[#183B60] dark:text-[#F5F5F5]">
                             {book ? (
                               <button
                                 type="button"
@@ -811,25 +928,25 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                           <td className="py-3 px-3 font-mono-num text-[#64748B] dark:text-[#A7A7A7]">
                             {loan.loanDate}
                           </td>
-                          <td className="py-3 px-3 font-mono-num text-[#212529] dark:text-[#D4D4D4]">
+                          <td className="py-3 px-3 font-mono-num text-[#334155] dark:text-[#D4D4D4]">
                             {loan.returnDate ?? '-'}
                           </td>
                           <td className="py-3 px-3">
                             <span
-                              className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
+                              className={`rounded-sm px-2 py-0.5 text-[11px] font-semibold ${
                                 loan.status === '대출 중'
-                                  ? 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A]'
-                                  : 'bg-[#EAF2F8] text-[#64748B] dark:bg-[#252525] dark:text-[#A7A7A7]'
+                                  ? 'bg-[#EAF2F8] text-[#006EB5] dark:bg-[#C9F56A]/20 dark:text-[#C9F56A]'
+                                  : 'bg-[#F5F7FA] text-[#64748B] dark:bg-[#252525] dark:text-[#A7A7A7]'
                               }`}
                             >
                               {loan.status}
                             </span>
                           </td>
-                          <td className="py-3 pl-3 text-right">
+                          <td className="py-3 px-4 text-right">
                             <button
                               type="button"
                               onClick={() => onNavigate({ name: 'reading-logs' })}
-                              className="rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3 py-1 text-[11px] font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                              className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1 text-[11px] font-semibold text-[#183B60] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                             >
                               독서 기록 관리 →
                             </button>
@@ -842,12 +959,12 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               </div>
 
               {pagedLoansTotalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 pt-2">
+                <div className="flex items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
                     disabled={loansPage <= 1}
                     onClick={() => setLoansPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>이전</span>
@@ -859,7 +976,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     type="button"
                     disabled={loansPage >= pagedLoansTotalPages}
                     onClick={() => setLoansPage((p) => Math.min(pagedLoansTotalPages, p + 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <span>다음</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -872,8 +989,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       )}
 
       {tab === 'reservations' && (
-        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div className="flex items-center gap-2">
+        <section className="space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <Clock className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
             <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
               예약 및 연장 현황 ({myReservations.length}건)
@@ -881,17 +998,17 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           </div>
 
           {myReservations.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+            <p className="border border-[#DDE4EC] bg-white py-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               현재 예약 대기 중인 도서가 없습니다.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
               {myReservations.map((res) => {
                 const book = books.find((b) => b.bookId === res.bookId);
                 return (
                   <div
                     key={res.reservationId}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 dark:border-transparent dark:bg-[#222222]"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5"
                   >
                     <div className="flex items-center gap-3.5 min-w-0">
                       {book && (
@@ -911,10 +1028,10 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <span
-                        className={`rounded px-2.5 py-1 text-xs font-bold ${
+                        className={`rounded-sm px-2.5 py-1 text-xs font-bold ${
                           res.status === '대출 가능'
                             ? 'bg-[#287A50] text-white dark:bg-[#C9F56A] dark:text-[#080808]'
-                            : 'bg-[#D5E7F5] text-[#006EB5] dark:bg-[#2C2C2C] dark:text-[#D4D4D4]'
+                            : 'bg-[#EAF2F8] text-[#006EB5] dark:bg-[#2C2C2C] dark:text-[#D4D4D4]'
                         }`}
                       >
                         {res.status}
@@ -922,7 +1039,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                       <button
                         type="button"
                         onClick={() => onCancelReservation(res.reservationId)}
-                        className="rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                        className="rounded-sm border border-[#DDE4EC] bg-white px-3 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-white/10 dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
                       >
                         예약 취소
                       </button>
@@ -936,8 +1053,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       )}
 
       {tab === 'hope' && (
-        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div className="flex items-center gap-2">
               <BookPlus className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -947,22 +1064,22 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ name: 'services', section: 'hope' })}
-              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#183B60] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               + 새 희망도서 신청
             </button>
           </div>
 
           {myHopeRequests.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+            <p className="border border-[#DDE4EC] bg-white py-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               신청한 희망도서 내역이 없습니다.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
               {myHopeRequests.map((req) => (
                 <div
                   key={req.requestId}
-                  className="rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 dark:border-transparent dark:bg-[#222222]"
+                  className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -974,11 +1091,11 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
                       신청일: {req.requestedAt} · ISBN: {req.isbn}
                     </p>
-                    <p className="text-xs text-[#212529] dark:text-[#D4D4D4]">
+                    <p className="text-xs text-[#334155] dark:text-[#D4D4D4]">
                       {req.reason}
                     </p>
                   </div>
-                  <span className="self-start sm:self-center rounded bg-[#D5E7F5] px-3 py-1 text-xs font-bold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A] shrink-0">
+                  <span className="self-start sm:self-center rounded-sm bg-[#EAF2F8] px-3 py-1 text-xs font-bold text-[#006EB5] dark:bg-[#C9F56A]/15 dark:text-[#C9F56A] shrink-0">
                     {req.status}
                   </span>
                 </div>
@@ -990,11 +1107,11 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'wishlist' && (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+          <h2 className="border-b border-[#DDE4EC] pb-3 text-lg font-bold text-[#183B60] dark:border-white/10 dark:text-[#F5F5F5]">
             관심 도서 ({myWishlistBooks.length}권)
           </h2>
           {myWishlistBooks.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               도서 상세 페이지에서 ‘관심 도서’ 버튼을 눌러 담아보세요.
             </div>
           ) : (
@@ -1009,7 +1126,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleWishlist(book.bookId)}
-                    className="w-full rounded border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                    className="w-full rounded-sm border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
                   >
                     관심 도서 해제
                   </button>
@@ -1022,7 +1139,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'authors' && (
         <section className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div>
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
                 선호 작가 ({myFavAuthors.length} / 3명)
@@ -1042,14 +1159,14 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                   setEditingAuthors(false);
                 }
               }}
-              className="rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#183B60] px-4 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               {editingAuthors ? '편집 닫기' : '선호 작가 변경'}
             </button>
           </div>
 
           {editingAuthors && (
-            <div className="rounded-xl border border-[#DDE4EC] bg-white p-5 space-y-4 shadow-xs dark:border-white/10 dark:bg-[#1A1A1A]">
+            <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-5 space-y-4 dark:border-white/10 dark:bg-[#1A1A1A]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
                   선호 작가 선택 ({draftFavAuthors.length}/3)
@@ -1069,7 +1186,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                               )
                             )
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#006EB5]/35 bg-[#EAF2F8] px-2.5 py-1 text-xs font-bold text-[#183B60] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                          className="inline-flex items-center gap-1 rounded-sm border border-[#006EB5]/35 bg-white px-2.5 py-1 text-xs font-bold text-[#183B60] dark:border-[#C9F56A]/40 dark:bg-[#252525] dark:text-[#F5F5F5]"
                         >
                           <span>{author.name}</span>
                           <X className="h-3 w-3" />
@@ -1080,7 +1197,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 rounded-full border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2 dark:border-white/10 dark:bg-[#252525]">
+              <div className="flex items-center gap-2 rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-2 focus-within:border-[#006EB5] dark:border-white/10 dark:bg-[#252525]">
                 <Search className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
                 <input
                   type="text"
@@ -1148,12 +1265,12 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                             ];
                           });
                         }}
-                        className={`relative flex flex-col items-center rounded-lg border p-3 text-center transition-colors ${
+                        className={`relative flex flex-col items-center rounded-sm border p-3 text-center transition-colors ${
                           isSelected
-                            ? 'border-[#006EB5] bg-[#D5E7F5] ring-2 ring-[#006EB5] dark:border-transparent dark:bg-[#2A2A2A] dark:ring-[#C9F56A]'
+                            ? 'border-[#006EB5] bg-[#EAF2F8] dark:border-[#C9F56A] dark:bg-[#2A2A2A]'
                             : limitReached
-                              ? 'border-[#DDE4EC] bg-[#F5F7FA]/60 opacity-50 cursor-not-allowed dark:border-white/5 dark:bg-[#1E1E1E]'
-                              : 'border-[#DDE4EC] bg-[#F5F7FA] hover:bg-[#EAF2F8] dark:border-white/5 dark:bg-[#222222] dark:hover:bg-[#282828]'
+                              ? 'border-[#DDE4EC] bg-white/60 opacity-50 cursor-not-allowed dark:border-white/5 dark:bg-[#1E1E1E]'
+                              : 'border-[#DDE4EC] bg-white hover:bg-[#EAF2F8]/50 dark:border-white/5 dark:bg-[#222222] dark:hover:bg-[#282828]'
                         }`}
                       >
                         <div className="w-12 h-12 mb-2">
@@ -1166,7 +1283,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                           도서 {(author.bookCount ?? 0).toLocaleString()}종
                         </span>
                         {isSelected && (
-                          <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]">
+                          <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-sm bg-[#006EB5] text-white dark:bg-[#C9F56A] dark:text-[#080808]">
                             <Check className="h-3 w-3" />
                           </span>
                         )}
@@ -1187,7 +1304,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                   type="button"
                   disabled={savingFavAuthors}
                   onClick={() => setEditingAuthors(false)}
-                  className="rounded-full border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]"
+                  className="rounded-sm border border-[#DDE4EC] bg-white px-4 py-2 text-xs font-semibold text-[#64748B] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#A7A7A7]"
                 >
                   취소
                 </button>
@@ -1208,7 +1325,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                       setSavingFavAuthors(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
+                  className="inline-flex items-center gap-1.5 rounded-sm bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] disabled:opacity-50 dark:bg-[#C9F56A] dark:text-[#080808]"
                 >
                   {savingFavAuthors && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   <span>선호 작가 저장</span>
@@ -1218,7 +1335,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
           )}
 
           {myFavAuthors.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               등록된 선호 작가가 없습니다. 상단의 ‘선호 작가 변경’ 버튼 또는 작가 상세 페이지에서 최대 3명의 작가를 등록해 보세요.
             </div>
           ) : (
@@ -1241,7 +1358,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                           currentUser.favoriteAuthorIds.filter((id) => id !== cid)
                         );
                       }}
-                      className="w-full rounded border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] disabled:opacity-50 dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                      className="w-full rounded-sm border border-[#DDE4EC] bg-white py-1 text-[11px] text-[#64748B] hover:text-[#C62828] disabled:opacity-50 dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
                     >
                       선호 작가 해제
                     </button>
@@ -1255,21 +1372,21 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'libraries' && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
               내가 만든 라이브러리 ({effectiveMyLibrariesTotal.toLocaleString()})
             </h2>
             <button
               type="button"
               onClick={onOpenCreateLibrary}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#006EB5] px-4 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[#183B60] px-4 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>새 라이브러리</span>
             </button>
           </div>
           {myLibraries.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               아직 만든 개인 라이브러리가 없습니다.
             </div>
           ) : (
@@ -1292,7 +1409,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     type="button"
                     disabled={loadingMoreMyLibraries}
                     onClick={onLoadMoreMyLibraries}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#F5F7FA] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
                   >
                     {loadingMoreMyLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>
@@ -1308,11 +1425,11 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'saved' && (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+          <h2 className="border-b border-[#DDE4EC] pb-3 text-lg font-bold text-[#183B60] dark:border-white/10 dark:text-[#F5F5F5]">
             저장한 공개 라이브러리 ({effectiveSavedLibrariesTotal.toLocaleString()})
           </h2>
           {savedLibraries.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               다른 독자의 공개 라이브러리를 저장하면 이곳에 표시됩니다.
             </div>
           ) : (
@@ -1335,7 +1452,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     type="button"
                     disabled={loadingMoreSavedLibraries}
                     onClick={onLoadMoreSavedLibraries}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-[#DDE4EC] bg-white px-5 py-2 text-xs font-bold text-[#006EB5] hover:bg-[#F5F7FA] disabled:opacity-50 dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]"
                   >
                     {loadingMoreSavedLibraries && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     <span>
@@ -1351,7 +1468,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'logs' && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div className="flex items-center gap-2">
               <BookMarked className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -1361,7 +1478,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ name: 'reading-logs' })}
-              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#183B60] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               독서 기록 작성·관리 페이지로 →
             </button>
@@ -1372,31 +1489,31 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               <span>독서 기록을 불러오는 중...</span>
             </div>
           ) : logsTabError ? (
-            <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+            <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
               <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
                 {logsTabError}
               </p>
               <button
                 type="button"
                 onClick={() => setLogsReloadNonce((n) => n + 1)}
-                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
               >
                 다시 불러오기
               </button>
             </div>
           ) : displayedLogs.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               직접 작성한 독서 기록이 아직 없습니다.
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="space-y-2.5">
+              <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
                 {displayedLogs.map((log) => {
                   const book = log.book ?? books.find((b) => b.bookId === log.bookId);
                   return (
                     <div
                       key={log.readingId ?? log.logId}
-                      className="rounded-lg bg-white border border-[#DDE4EC] p-4 flex items-center justify-between gap-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5"
+                      className="px-4 py-3.5 flex items-center justify-between gap-4"
                     >
                       <div className="min-w-0">
                         {book ? (
@@ -1434,12 +1551,12 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               </div>
 
               {pagedLogsTotalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 pt-2">
+                <div className="flex items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
                     disabled={logsPage <= 1}
                     onClick={() => setLogsPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>이전</span>
@@ -1451,7 +1568,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     type="button"
                     disabled={logsPage >= pagedLogsTotalPages}
                     onClick={() => setLogsPage((p) => Math.min(pagedLogsTotalPages, p + 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#EAF2F8] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] hover:bg-[#F5F7FA] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <span>다음</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -1465,7 +1582,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
 
       {tab === 'communities' && (
         <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
@@ -1475,7 +1592,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             <button
               type="button"
               onClick={() => onNavigate({ name: 'communities', tab: 'directory' })}
-              className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+              className="rounded-sm bg-[#183B60] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
             >
               커뮤니티 둘러보기 →
             </button>
@@ -1487,25 +1604,25 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               <span>가입한 커뮤니티를 불러오는 중...</span>
             </div>
           ) : myCommunitiesError ? (
-            <div className="rounded-lg border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+            <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
               <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
                 {myCommunitiesError}
               </p>
               <button
                 type="button"
                 onClick={() => setMyCommunitiesReloadNonce((n) => n + 1)}
-                className="rounded-full bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
               >
                 다시 불러오기
               </button>
             </div>
           ) : myCommunitiesResult.items.length === 0 ? (
-            <div className="rounded-lg border border-[#DDE4EC] bg-white p-8 text-center space-y-3 text-sm text-[#64748B] dark:border-transparent dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center space-y-3 text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               <p>가입한 독서 커뮤니티가 아직 없습니다.</p>
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'communities', tab: 'recommended' })}
-                className="rounded-full border border-[#DDE4EC] bg-[#EAF2F8] px-4 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#D5E7F5]"
+                className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-1.5 text-xs font-bold text-[#006EB5] hover:bg-[#EAF2F8]"
               >
                 맞춤형 추천 커뮤니티 보기
               </button>
@@ -1535,7 +1652,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                     type="button"
                     disabled={myCommunitiesPage <= 1}
                     onClick={() => setMyCommunitiesPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     <span>이전</span>
@@ -1551,7 +1668,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                         Math.min(myCommunitiesResult.totalPages, p + 1)
                       )
                     }
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40"
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
                   >
                     <span>다음</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -1563,36 +1680,49 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
         </section>
       )}
 
-      {tab === 'activity' && (
-        <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {/* My Posts */}
-          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
+      {tab === 'posts' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
+            <div className="flex items-center gap-2">
               <BookOpen className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
-              <span>작성한 글 ({myPostsResult.total.toLocaleString()})</span>
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                작성한 글 ({myPostsResult.total.toLocaleString()})
+              </h2>
             </div>
-            {loadingMyPosts ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
-                <span>불러오는 중...</span>
-              </div>
-            ) : myPostsError ? (
-              <div className="space-y-2 text-xs text-[#C62828]">
-                <p>{myPostsError}</p>
-                <button
-                  type="button"
-                  onClick={() => setMyPostsReloadNonce((n) => n + 1)}
-                  className="font-bold underline"
-                >
-                  다시 시도
-                </button>
-              </div>
-            ) : myPostsResult.items.length === 0 ? (
-              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                작성한 글이 없습니다.
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'communities', tab: 'feed' })}
+              className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              커뮤니티 바로가기 →
+            </button>
+          </div>
+
+          {loadingMyPosts ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
+              <span>작성한 글을 불러오는 중...</span>
+            </div>
+          ) : myPostsError ? (
+            <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {myPostsError}
               </p>
-            ) : (
-              <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setMyPostsReloadNonce((n) => n + 1)}
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : myPostsResult.items.length === 0 ? (
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              작성한 커뮤니티 게시글이 없습니다.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
                 {myPostsResult.items.map((p) => (
                   <button
                     key={p.postId}
@@ -1605,76 +1735,99 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                         postId: p.postId,
                       })
                     }
-                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                    className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3.5 text-left transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
                   >
-                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
-                      {p.communityName}
-                    </p>
-                    <p className="mt-0.5 text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
-                      {p.title}
-                    </p>
-                    <p className="mt-0.5 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                      {p.createdAt.slice(0, 10)} · 공감 {p.likeCount} · 댓글 {p.commentCount}
-                    </p>
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="inline-block text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+                        {p.communityName}
+                      </span>
+                      <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                        {p.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0 font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                      <span>공감 {p.likeCount}</span>
+                      <span>댓글 {p.commentCount}</span>
+                      <span>{p.createdAt.slice(0, 10)}</span>
+                    </div>
                   </button>
                 ))}
-                {myPostsResult.totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-1 text-[11px]">
-                    <button
-                      type="button"
-                      disabled={myPostsPage <= 1}
-                      onClick={() => setMyPostsPage((p) => Math.max(1, p - 1))}
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      이전
-                    </button>
-                    <span className="font-mono-num text-[#64748B]">
-                      {myPostsPage} / {myPostsResult.totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={myPostsPage >= myPostsResult.totalPages}
-                      onClick={() =>
-                        setMyPostsPage((p) => Math.min(myPostsResult.totalPages, p + 1))
-                      }
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      다음
-                    </button>
-                  </div>
-                )}
               </div>
-            )}
+              {myPostsResult.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={myPostsPage <= 1}
+                    onClick={() => setMyPostsPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B]">
+                    {myPostsPage} / {myPostsResult.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={myPostsPage >= myPostsResult.totalPages}
+                    onClick={() =>
+                      setMyPostsPage((p) => Math.min(myPostsResult.totalPages, p + 1))
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'comments' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                작성한 댓글 ({myCommentsResult.total.toLocaleString()})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'communities', tab: 'feed' })}
+              className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              커뮤니티 바로가기 →
+            </button>
           </div>
 
-          {/* My Comments */}
-          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
-              <MessageSquare className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
-              <span>작성한 댓글 ({myCommentsResult.total.toLocaleString()})</span>
+          {loadingMyComments ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
+              <span>작성한 댓글을 불러오는 중...</span>
             </div>
-            {loadingMyComments ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
-                <span>불러오는 중...</span>
-              </div>
-            ) : myCommentsError ? (
-              <div className="space-y-2 text-xs text-[#C62828]">
-                <p>{myCommentsError}</p>
-                <button
-                  type="button"
-                  onClick={() => setMyCommentsReloadNonce((n) => n + 1)}
-                  className="font-bold underline"
-                >
-                  다시 시도
-                </button>
-              </div>
-            ) : myCommentsResult.items.length === 0 ? (
-              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                작성한 댓글이 없습니다.
+          ) : myCommentsError ? (
+            <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {myCommentsError}
               </p>
-            ) : (
-              <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setMyCommentsReloadNonce((n) => n + 1)}
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : myCommentsResult.items.length === 0 ? (
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              작성한 댓글이 없습니다.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
                 {myCommentsResult.items.map((c) => (
                   <button
                     key={c.commentId}
@@ -1687,78 +1840,99 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                         postId: c.postId,
                       })
                     }
-                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                    className="block w-full px-4 py-3.5 text-left transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
                   >
-                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
-                      {c.communityName} · {c.postTitle}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[#212529] dark:text-[#E5E5E5] line-clamp-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
+                        {c.communityName} · {c.postTitle}
+                      </p>
+                      <span className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                        {c.createdAt.slice(0, 10)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-[#334155] dark:text-[#E5E5E5] line-clamp-2">
                       {c.content}
-                    </p>
-                    <p className="mt-1 font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
-                      {c.createdAt.slice(0, 10)}
                     </p>
                   </button>
                 ))}
-                {myCommentsResult.totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-1 text-[11px]">
-                    <button
-                      type="button"
-                      disabled={myCommentsPage <= 1}
-                      onClick={() => setMyCommentsPage((p) => Math.max(1, p - 1))}
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      이전
-                    </button>
-                    <span className="font-mono-num text-[#64748B]">
-                      {myCommentsPage} / {myCommentsResult.totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={myCommentsPage >= myCommentsResult.totalPages}
-                      onClick={() =>
-                        setMyCommentsPage((p) =>
-                          Math.min(myCommentsResult.totalPages, p + 1)
-                        )
-                      }
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      다음
-                    </button>
-                  </div>
-                )}
               </div>
-            )}
+              {myCommentsResult.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={myCommentsPage <= 1}
+                    onClick={() => setMyCommentsPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B]">
+                    {myCommentsPage} / {myCommentsResult.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={myCommentsPage >= myCommentsResult.totalPages}
+                    onClick={() =>
+                      setMyCommentsPage((p) =>
+                        Math.min(myCommentsResult.totalPages, p + 1)
+                      )
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'likes' && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
+            <div className="flex items-center gap-2">
+              <Heart className="h-4 w-4 text-[#C62828] dark:text-[#C9F56A]" />
+              <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                좋아요한 글 ({myLikedResult.total.toLocaleString()})
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'communities', tab: 'feed' })}
+              className="text-xs font-semibold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+            >
+              커뮤니티 바로가기 →
+            </button>
           </div>
 
-          {/* My Liked Posts */}
-          <div className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-3 shadow-xs dark:bg-[#1A1A1A] dark:border-white/5">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#183B60] dark:text-[#F5F5F5]">
-              <Heart className="h-4 w-4 text-[#C62828] dark:text-[#C9F56A]" />
-              <span>공감한 글 ({myLikedResult.total.toLocaleString()})</span>
+          {loadingMyLiked ? (
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[#64748B]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#006EB5]" />
+              <span>좋아요한 글을 불러오는 중...</span>
             </div>
-            {loadingMyLiked ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-[#64748B]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#006EB5]" />
-                <span>불러오는 중...</span>
-              </div>
-            ) : myLikedError ? (
-              <div className="space-y-2 text-xs text-[#C62828]">
-                <p>{myLikedError}</p>
-                <button
-                  type="button"
-                  onClick={() => setMyLikedReloadNonce((n) => n + 1)}
-                  className="font-bold underline"
-                >
-                  다시 시도
-                </button>
-              </div>
-            ) : myLikedResult.items.length === 0 ? (
-              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
-                커뮤니티 게시글에 공감을 눌러보세요.
+          ) : myLikedError ? (
+            <div className="rounded-sm border border-[#C62828]/30 bg-white p-6 text-center space-y-2.5 dark:bg-[#1A1A1A]">
+              <p className="text-xs font-medium text-[#C62828] dark:text-red-300">
+                {myLikedError}
               </p>
-            ) : (
-              <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setMyLikedReloadNonce((n) => n + 1)}
+                className="rounded-sm bg-[#006EB5] px-4 py-1.5 text-xs font-bold text-white"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : myLikedResult.items.length === 0 ? (
+            <div className="border border-[#DDE4EC] bg-white p-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
+              커뮤니티 게시글에 좋아요(공감)를 눌러보세요.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
                 {myLikedResult.items.map((p) => (
                   <button
                     key={p.postId}
@@ -1771,57 +1945,62 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                         postId: p.postId,
                       })
                     }
-                    className="block w-full rounded border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-left hover:bg-[#EAF2F8] dark:border-transparent dark:bg-[#222222] dark:hover:bg-[#2A2A2A]"
+                    className="flex w-full flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3.5 text-left transition-colors hover:bg-[#F5F7FA] dark:hover:bg-[#222222]"
                   >
-                    <p className="text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A] truncate">
-                      {p.communityName}
-                    </p>
-                    <p className="mt-0.5 text-xs font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
-                      {p.title}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
-                      {p.memberNickname} · 공감 {p.likeCount}
-                    </p>
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="inline-block text-[11px] font-semibold text-[#006EB5] dark:text-[#C9F56A]">
+                        {p.communityName}
+                      </span>
+                      <p className="text-sm font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
+                        {p.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0 font-mono-num text-xs text-[#64748B] dark:text-[#A7A7A7]">
+                      <span>{p.memberNickname}</span>
+                      <span>공감 {p.likeCount}</span>
+                    </div>
                   </button>
                 ))}
-                {myLikedResult.totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-1 text-[11px]">
-                    <button
-                      type="button"
-                      disabled={myLikedPage <= 1}
-                      onClick={() => setMyLikedPage((p) => Math.max(1, p - 1))}
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      이전
-                    </button>
-                    <span className="font-mono-num text-[#64748B]">
-                      {myLikedPage} / {myLikedResult.totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={myLikedPage >= myLikedResult.totalPages}
-                      onClick={() =>
-                        setMyLikedPage((p) => Math.min(myLikedResult.totalPages, p + 1))
-                      }
-                      className="font-semibold text-[#006EB5] disabled:opacity-40"
-                    >
-                      다음
-                    </button>
-                  </div>
-                )}
               </div>
-            )}
-          </div>
+              {myLikedResult.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={myLikedPage <= 1}
+                    onClick={() => setMyLikedPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    <span>이전</span>
+                  </button>
+                  <span className="font-mono-num text-xs text-[#64748B]">
+                    {myLikedPage} / {myLikedResult.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={myLikedPage >= myLikedResult.totalPages}
+                    onClick={() =>
+                      setMyLikedPage((p) => Math.min(myLikedResult.totalPages, p + 1))
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-sm border border-[#DDE4EC] bg-white px-3 text-xs font-semibold text-[#183B60] disabled:opacity-40 dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+                  >
+                    <span>다음</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
       {tab === 'programs' && (
-        <section className="rounded-lg bg-white border border-[#DDE4EC] p-5 space-y-4 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div className="flex items-center justify-between">
+        <section className="space-y-4">
+          <div className="flex items-center justify-between border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <div className="flex items-center gap-2">
               <CalendarCheck className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
               <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
-                프로그램 참여 현황 ({myPrograms.length}건)
+                신청 프로그램 ({myPrograms.length}건)
               </h2>
             </div>
             <button
@@ -1835,15 +2014,15 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
             </button>
           </div>
           {myPrograms.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#64748B] dark:text-[#A7A7A7]">
+            <p className="border border-[#DDE4EC] bg-white py-8 text-center text-sm text-[#64748B] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7]">
               신청한 독서문화 프로그램이 없습니다.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="border border-[#DDE4EC] bg-white divide-y divide-[#DDE4EC] dark:border-white/10 dark:bg-[#1A1A1A] dark:divide-white/5">
               {myPrograms.map((prog) => (
                 <div
                   key={prog.programId}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] p-4 dark:border-transparent dark:bg-[#222222]"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5"
                 >
                   <div>
                     <p className="text-xs font-semibold text-[#006EB5] dark:text-[#C9F56A]">
@@ -1868,7 +2047,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleApplyProgram(prog.programId)}
-                    className="self-start sm:self-center rounded-full border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-transparent dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+                    className="self-start sm:self-center rounded-sm border border-[#DDE4EC] bg-white px-3.5 py-1.5 text-xs text-[#64748B] hover:text-[#C62828] dark:border-white/10 dark:bg-[#2C2C2C] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
                   >
                     신청 취소(시연)
                   </button>
@@ -1880,8 +2059,8 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
       )}
 
       {tab === 'settings' && (
-        <section className="max-w-xl rounded-lg bg-white border border-[#DDE4EC] p-6 space-y-5 shadow-xs dark:bg-[#1A1A1A] dark:border-white/10">
-          <div className="flex items-center gap-2">
+        <section className="max-w-xl space-y-5">
+          <div className="flex items-center gap-2 border-b border-[#DDE4EC] pb-3 dark:border-white/10">
             <Settings className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
             <h2 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
               개인정보 수정 및 설정 (시연)
@@ -1896,7 +2075,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               setSavedToast(true);
               setTimeout(() => setSavedToast(false), 2000);
             }}
-            className="space-y-4"
+            className="space-y-4 rounded-sm border border-[#DDE4EC] bg-white p-5 dark:border-white/10 dark:bg-[#1A1A1A]"
           >
             <div>
               <label className="block text-xs text-[#64748B] dark:text-[#A7A7A7] mb-1.5">
@@ -1906,7 +2085,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 type="text"
                 value={editNick}
                 onChange={(e) => setEditNick(e.target.value)}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               />
             </div>
 
@@ -1917,7 +2096,7 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               <select
                 value={editAge}
                 onChange={(e) => setEditAge(e.target.value as AgeGroup)}
-                className="w-full rounded-lg border border-[#DDE4EC] bg-[#F5F7FA] px-4 py-2.5 text-sm text-[#212529] focus:border-[#006EB5] focus:outline-none dark:border-transparent dark:bg-[#252525] dark:text-[#F5F5F5]"
+                className="w-full rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-3.5 py-2.5 text-sm text-[#334155] focus:border-[#006EB5] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
               >
                 {REGISTER_AGE_GROUPS.map((ag) => (
                   <option key={ag} value={ag}>
@@ -1940,14 +2119,14 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
               )}
               <button
                 type="submit"
-                className="rounded-full bg-[#006EB5] px-5 py-2 text-xs font-bold text-white hover:bg-[#183B60] dark:bg-[#C9F56A] dark:text-[#080808]"
+                className="rounded-sm bg-[#183B60] px-5 py-2 text-xs font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
               >
                 변경 저장
               </button>
             </div>
           </form>
 
-          <div className="flex items-start gap-2 rounded-lg border border-[#DDE4EC] bg-[#EAF2F8] p-3.5 text-xs text-[#64748B] dark:border-transparent dark:bg-[#222222] dark:text-[#A7A7A7]">
+          <div className="flex items-start gap-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3.5 text-xs text-[#64748B] dark:border-white/10 dark:bg-[#222222] dark:text-[#A7A7A7]">
             <Info className="h-4 w-4 shrink-0 text-[#006EB5] dark:text-[#C9F56A] mt-0.5" />
             <span>
               로그인 인증, 세션 유지 및 선호 작가 데이터는 TiDB Cloud와 연동되며, 닉네임·연령대 수정은 현재 화면 미리보기 범위에서 동작합니다.

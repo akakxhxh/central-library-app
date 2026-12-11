@@ -42,7 +42,7 @@ export const BookCard: React.FC<BookCardProps> = ({
           onSelect(book.bookId, book.isbn);
         }
       }}
-      className="group relative flex flex-col rounded-xl border border-[#DDE4EC] bg-white p-3.5 transition-all duration-200 hover:border-[#006EB5]/40 hover:bg-[#F5F7FA] hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-[#006EB5] dark:border-white/5 dark:bg-[#181818] dark:hover:border-white/15 dark:hover:bg-[#252525] dark:focus-visible:outline-[#C9F56A]"
+      className="group relative flex flex-col rounded-sm border border-[#DDE4EC] bg-white p-3 transition-colors duration-150 hover:border-[#006EB5] hover:bg-[#F5F7FA] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#006EB5] dark:border-white/10 dark:bg-[#181818] dark:hover:border-[#7CC4FA]/50 dark:hover:bg-[#222222] dark:focus-visible:outline-[#7CC4FA]"
     >
       <div className="relative mb-3 w-full">
         <BookCover
@@ -57,21 +57,21 @@ export const BookCard: React.FC<BookCardProps> = ({
               e.stopPropagation();
               onQuickAddLibrary(book);
             }}
-            className="absolute bottom-2.5 right-2.5 z-30 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-[#006EB5] text-white opacity-0 shadow-md transition-all duration-200 hover:scale-105 hover:bg-[#183B60] group-hover:translate-y-0 group-hover:opacity-100 focus-visible:opacity-100 dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            className="absolute bottom-2 right-2 z-30 flex h-9 w-9 items-center justify-center rounded-sm bg-[#006EB5] text-white opacity-0 transition-opacity duration-150 hover:bg-[#183B60] group-hover:opacity-100 focus-visible:opacity-100"
           >
-            <BookmarkPlus className="h-5 w-5" />
+            <BookmarkPlus className="h-4.5 w-4.5" />
           </button>
         ) : (
-          <span className="absolute bottom-2.5 right-2.5 z-30 flex h-10 w-10 translate-y-2 items-center justify-center rounded-full bg-[#006EB5] text-white opacity-0 shadow-md transition-all duration-200 group-hover:translate-y-0 group-hover:opacity-100 dark:bg-[#C9F56A] dark:text-[#080808]">
-            <ArrowUpRight className="h-5 w-5" />
+          <span className="absolute bottom-2 right-2 z-30 flex h-9 w-9 items-center justify-center rounded-sm bg-[#006EB5] text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+            <ArrowUpRight className="h-4.5 w-4.5" />
           </span>
         )}
       </div>
 
-      <h3 className="text-[15px] font-bold text-[#212529] dark:text-[#F5F5F5] line-clamp-1">
+      <h3 className="text-[15px] font-bold text-[#183B60] dark:text-[#F5F5F5] line-clamp-1">
         {book.title}
       </h3>
-      <p className="mt-1 text-[13px] text-[#64748B] dark:text-[#A7A7A7] line-clamp-1">
+      <p className="mt-1 text-[13px] text-[#334155] dark:text-[#A7A7A7] line-clamp-1">
         {book.authorNames.length > 0 ? book.authorNames.join(', ') : '저자 정보 없음'}
       </p>
       <div className="mt-1.5 flex items-center justify-between gap-1.5 text-[12px] text-[#64748B] dark:text-[#A7A7A7]/80">
@@ -91,7 +91,7 @@ export const BookCard: React.FC<BookCardProps> = ({
         )}
       </div>
       {recommendationReason && (
-        <p className="mt-2 rounded-md bg-[#EAF2F8] px-2 py-1 text-[11px] font-medium text-[#183B60] line-clamp-2 dark:bg-[#232323] dark:text-[#C9F56A]">
+        <p className="mt-2 rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] px-2 py-1 text-[11px] font-medium text-[#183B60] line-clamp-2 dark:border-white/10 dark:bg-[#232323] dark:text-[#7CC4FA]">
           {recommendationReason}
         </p>
       )}
