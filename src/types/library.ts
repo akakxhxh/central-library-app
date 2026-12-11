@@ -399,29 +399,172 @@ export interface MemberProfile {
   joinedAt: string;
 }
 
-export interface MonthlyActivityPoint {
-  month: string;
-  loans: number;
-  readingLogs: number;
+export interface WrappedMonthlyActivityItem {
+  month: number;
+  label: string;
+  activityCount: number;
+  rawRecordCount: number;
+  loanCount: number;
+  manualCount: number;
+  uniqueBooks: number;
+}
+
+export interface WrappedGenreCategoryStat {
+  dbCode: string;
+  code: KdcCode;
+  name: string;
+  color: string;
+  uniqueBookCount: number;
+  percentage: number;
+}
+
+export interface WrappedAuthorStat {
+  canonicalAuthorId: number;
+  authorName: string;
+  identityStatus: AuthorIdentityStatus;
+  uniqueBookCount: number;
+  representativeColor: string;
+}
+
+export interface WrappedCohortAgeAverage {
+  ageGroup: string;
+  cohortAveragePublicationYear: number;
+  memberCount: number;
+  bookSampleCount: number;
+}
+
+export interface WrappedRepeatedBookItem {
+  isbn13: string;
+  title: string;
+  authorNames: string[];
+  kdcCode: KdcCode | null;
+  kdcName: string | null;
+  activityCount: number;
+  loanCount: number;
+  manualCount: number;
+  activityDates: string[];
+  isLoanOnlyRepeat: boolean;
+  note: string;
+}
+
+export interface WrappedAnnualBookItem {
+  book: Book;
+  activityCount: number;
+  loanCount: number;
+  manualCount: number;
+  lastActivityDate: string;
+}
+
+export interface WrappedReadingTypeBasis {
+  dominantGenreCode: KdcCode | null;
+  dominantGenreName: string | null;
+  dominantGenreShare: number;
+  distinctGenreCount: number;
+  topAuthorName: string | null;
+  topAuthorBookCount: number;
+  topAuthorShare: number;
+  activeMonthsCount: number;
+  isStarter: boolean;
+}
+
+export interface WrappedReadingType {
+  code: string;
+  title: string;
+  description: string;
+  criteriaSummary: string;
+  basis: WrappedReadingTypeBasis;
 }
 
 export interface LibraryWrappedSummary {
-  hasEnoughData: boolean;
+  year: number;
+  availableYears: number[];
+  periodStart: string;
+  periodEnd: string;
+  asOfDate: string;
+  isCurrentYear: boolean;
   periodLabel: string;
-  uniqueBookCount: number;
-  loanCount: number;
-  readingLogCount: number;
-  topKdcCategories: { code: KdcCode; name: string; count: number; color: string }[];
-  topAuthors: { authorId: number; name: string; count: number }[];
-  monthlyActivity: MonthlyActivityPoint[];
-  activityPercentile: number;
-  activityRankLabel: string;
-  averagePublishYear: number;
-  readingAge: number;
-  readingAgeComment: string;
-  tasteSummaryTitle: string;
-  tasteSummaryDescription: string;
-  topBookIds: number[];
+  memberNickname: string;
+  hasActivity: boolean;
+  activityDefinitionNote: string;
+  basicMetrics: {
+    totalRecords: number;
+    loanRecords: number;
+    manualReadingRecords: number;
+    uniqueBooks: number;
+    uniqueActivities: number;
+    activeDays: number;
+    firstActivityDate: string | null;
+    lastActivityDate: string | null;
+  };
+  monthlyActivity: WrappedMonthlyActivityItem[];
+  maxMonthlyActivityCount: number;
+  mostActiveMonth: number | null;
+  mostActiveMonths: number[];
+  mostActiveMonthLabel: string | null;
+  genres: {
+    categories: WrappedGenreCategoryStat[];
+    topGenre: WrappedGenreCategoryStat | null;
+    uncategorizedCount: number;
+    uncategorizedPercentage: number;
+    categorizedCount: number;
+    denominatorBooks: number;
+    ratioDenominatorNote: string;
+  };
+  authors: {
+    topAuthors: WrappedAuthorStat[];
+    topAuthor: WrappedAuthorStat | null;
+    eligibleAuthorCount: number;
+    booksWithEligibleAuthorCount: number;
+    booksWithoutEligibleAuthorCount: number;
+    eligibleRoles: ('지은이' | '원작')[];
+    authorityControlApplied: boolean;
+    authorNotice: string | null;
+  };
+  ranking: {
+    readingRank: number | null;
+    participantCount: number;
+    topPercentage: number | null;
+    averageBooks: number | null;
+    isRanked: boolean;
+    rankLabel: string;
+    comparisonPopulationType: 'active_all_members_in_period';
+    isDemoComparison: boolean;
+    tieRuleNote: string;
+  };
+  readingAge: {
+    actualAgeGroup: string | null;
+    readingAgeGroup: string | null;
+    averagePublicationYear: number | null;
+    validPublicationYearCount: number;
+    missingPublicationYearCount: number;
+    cohortAveragePublicationYear: number | null;
+    cohortMemberCount: number;
+    publicationYearDifference: number | null;
+    ageGroupCohortAverages: WrappedCohortAgeAverage[];
+    minSampleThreshold: number;
+    insufficientReason: string | null;
+    readingAgeComment: string;
+    disclaimer: string;
+  };
+  repeatedBooks: {
+    repeatedBookCount: number;
+    items: WrappedRepeatedBookItem[];
+  };
+  annualBooks: WrappedAnnualBookItem[];
+  readingType: WrappedReadingType | null;
+  socialActivity: {
+    year: number;
+    timezoneNote: string;
+    librariesCreatedInYear: number;
+    totalOwnedLibraries: number;
+    libraryBooksAddedInYear: number;
+    librarySavesInYear: number;
+    communitiesJoinedInYear: number;
+    postsCreatedInYear: number;
+    commentsCreatedInYear: number;
+    postLikesInYear: number;
+    remainingRecordsNote: string;
+  };
 }
 
 export type NoticeCategory = '공지' | '운영·휴관' | '프로그램·행사' | '시스템·서비스' | '장서·시설';

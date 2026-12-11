@@ -87,6 +87,10 @@ import {
   updateCommunityPost,
   updatePostComment,
 } from './server/communityService.ts';
+import {
+  WrappedServiceError,
+  getMemberWrappedSummary,
+} from './server/wrappedService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,6 +167,20 @@ function sendLibraryCollectionError(res: Response, err: unknown) {
 
 function sendCommunityError(res: Response, err: unknown) {
   if (err instanceof CommunityServiceError || err instanceof ReadingLogServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendAuthError(res, err);
+}
+
+function sendWrappedError(res: Response, err: unknown) {
+  if (err instanceof WrappedServiceError) {
     res.status(err.httpStatus).json({
       error: {
         category: err.category,
@@ -537,6 +555,18 @@ async function startServer() {
       res.status(200).json(data);
     } catch (err) {
       sendReadingLogError(res, err);
+    }
+  });
+
+  app.get('/api/me/wrapped', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const member = await requireAuthenticatedMember(req);
+      assertNoMemberImpersonation(req, member.memberId);
+      const data = await getMemberWrappedSummary(member.memberId, req.query.year);
+      res.status(200).json(data);
+    } catch (err) {
+      sendWrappedError(res, err);
     }
   });
 

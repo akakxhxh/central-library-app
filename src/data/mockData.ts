@@ -15,5 +15,4 @@ export {
   MOCK_HOPE_REQUESTS,
   MOCK_READING_LOGS,
   ADMIN_ANALYTICS_DEMO,
-  computeWrappedSummary,
 } from './mockUserActivity';

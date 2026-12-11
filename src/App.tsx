@@ -1187,12 +1187,8 @@ export default function App() {
         return (
           <LibraryWrappedPage
             currentUser={currentUser}
-            books={books}
-            authors={authors}
-            loans={loans}
-            loansTotal={loansTotal}
-            readingLogs={readingLogs}
-            readingLogsTotal={readingLogsTotal}
+            authLoading={authLoading}
+            refreshSignal={readingLogsTotal + loansTotal}
             onNavigate={navigate}
             onOpenAuth={(mode) => setAuthModalMode(mode)}
           />

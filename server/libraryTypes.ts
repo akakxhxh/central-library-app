@@ -441,5 +441,170 @@ export interface ApiPaginatedMyCommentsResponse {
   totalPages: number;
 }
 
+export interface WrappedMonthlyActivityItem {
+  month: number;
+  label: string;
+  activityCount: number;
+  rawRecordCount: number;
+  loanCount: number;
+  manualCount: number;
+  uniqueBooks: number;
+}
 
+export interface WrappedGenreCategoryStat {
+  dbCode: string;
+  code: UiKdcCode;
+  name: string;
+  color: string;
+  uniqueBookCount: number;
+  percentage: number;
+}
 
+export interface WrappedAuthorStat {
+  canonicalAuthorId: number;
+  authorName: string;
+  identityStatus: AuthorIdentityStatus;
+  uniqueBookCount: number;
+  representativeColor: string;
+}
+
+export interface WrappedCohortAgeAverage {
+  ageGroup: string;
+  cohortAveragePublicationYear: number;
+  memberCount: number;
+  bookSampleCount: number;
+}
+
+export interface WrappedRepeatedBookItem {
+  isbn13: string;
+  title: string;
+  authorNames: string[];
+  kdcCode: UiKdcCode | null;
+  kdcName: string | null;
+  activityCount: number;
+  loanCount: number;
+  manualCount: number;
+  activityDates: string[];
+  isLoanOnlyRepeat: boolean;
+  note: string;
+}
+
+export interface WrappedAnnualBookItem {
+  book: ApiBook;
+  activityCount: number;
+  loanCount: number;
+  manualCount: number;
+  lastActivityDate: string;
+}
+
+export interface WrappedReadingTypeBasis {
+  dominantGenreCode: UiKdcCode | null;
+  dominantGenreName: string | null;
+  dominantGenreShare: number;
+  distinctGenreCount: number;
+  topAuthorName: string | null;
+  topAuthorBookCount: number;
+  topAuthorShare: number;
+  activeMonthsCount: number;
+  isStarter: boolean;
+}
+
+export interface WrappedReadingType {
+  code: string;
+  title: string;
+  description: string;
+  criteriaSummary: string;
+  basis: WrappedReadingTypeBasis;
+}
+
+export interface ApiWrappedSummaryResponse {
+  year: number;
+  availableYears: number[];
+  periodStart: string;
+  periodEnd: string;
+  asOfDate: string;
+  isCurrentYear: boolean;
+  periodLabel: string;
+  memberNickname: string;
+  hasActivity: boolean;
+  activityDefinitionNote: string;
+  basicMetrics: {
+    totalRecords: number;
+    loanRecords: number;
+    manualReadingRecords: number;
+    uniqueBooks: number;
+    uniqueActivities: number;
+    activeDays: number;
+    firstActivityDate: string | null;
+    lastActivityDate: string | null;
+  };
+  monthlyActivity: WrappedMonthlyActivityItem[];
+  maxMonthlyActivityCount: number;
+  mostActiveMonth: number | null;
+  mostActiveMonths: number[];
+  mostActiveMonthLabel: string | null;
+  genres: {
+    categories: WrappedGenreCategoryStat[];
+    topGenre: WrappedGenreCategoryStat | null;
+    uncategorizedCount: number;
+    uncategorizedPercentage: number;
+    categorizedCount: number;
+    denominatorBooks: number;
+    ratioDenominatorNote: string;
+  };
+  authors: {
+    topAuthors: WrappedAuthorStat[];
+    topAuthor: WrappedAuthorStat | null;
+    eligibleAuthorCount: number;
+    booksWithEligibleAuthorCount: number;
+    booksWithoutEligibleAuthorCount: number;
+    eligibleRoles: ('지은이' | '원작')[];
+    authorityControlApplied: boolean;
+    authorNotice: string | null;
+  };
+  ranking: {
+    readingRank: number | null;
+    participantCount: number;
+    topPercentage: number | null;
+    averageBooks: number | null;
+    isRanked: boolean;
+    rankLabel: string;
+    comparisonPopulationType: 'active_all_members_in_period';
+    isDemoComparison: boolean;
+    tieRuleNote: string;
+  };
+  readingAge: {
+    actualAgeGroup: string | null;
+    readingAgeGroup: string | null;
+    averagePublicationYear: number | null;
+    validPublicationYearCount: number;
+    missingPublicationYearCount: number;
+    cohortAveragePublicationYear: number | null;
+    cohortMemberCount: number;
+    publicationYearDifference: number | null;
+    ageGroupCohortAverages: WrappedCohortAgeAverage[];
+    minSampleThreshold: number;
+    insufficientReason: string | null;
+    readingAgeComment: string;
+    disclaimer: string;
+  };
+  repeatedBooks: {
+    repeatedBookCount: number;
+    items: WrappedRepeatedBookItem[];
+  };
+  annualBooks: WrappedAnnualBookItem[];
+  readingType: WrappedReadingType | null;
+  socialActivity: {
+    year: number;
+    timezoneNote: string;
+    librariesCreatedInYear: number;
+    totalOwnedLibraries: number;
+    libraryBooksAddedInYear: number;
+    librarySavesInYear: number;
+    communitiesJoinedInYear: number;
+    postsCreatedInYear: number;
+    commentsCreatedInYear: number;
+    postLikesInYear: number;
+    remainingRecordsNote: string;
+  };
+}

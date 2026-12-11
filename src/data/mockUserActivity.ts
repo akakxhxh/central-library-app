@@ -4,14 +4,11 @@ import {
   Book,
   BookReservation,
   HopeBookRequest,
-  KdcCode,
   LibraryCollection,
-  LibraryWrappedSummary,
   LoanRecord,
   MemberProfile,
   ReadingLog,
 } from '../types/library';
-import { KDC_COLOR_MAP } from './mockBooks';
 
 export const DEMO_USERS: MemberProfile[] = [
   {
@@ -223,120 +220,3 @@ export const ADMIN_ANALYTICS_DEMO = {
   ],
 };
 
-export function computeWrappedSummary(
-  member: MemberProfile,
-  loans: LoanRecord[],
-  readingLogs: ReadingLog[],
-  books: Book[],
-  authors: Author[]
-): LibraryWrappedSummary {
-  const memberLoans = loans.filter((l) => l.memberId === member.memberId);
-  const memberLogs = readingLogs.filter((r) => r.memberId === member.memberId);
-
-  const uniqueBookIds = Array.from(
-    new Set([...memberLoans.map((l) => l.bookId), ...memberLogs.map((r) => r.bookId)])
-  );
-
-  if (uniqueBookIds.length === 0) {
-    return {
-      hasEnoughData: false,
-      periodLabel: '2026년 1월 1일 — 2026년 11월 30일',
-      uniqueBookCount: 0,
-      loanCount: 0,
-      readingLogCount: 0,
-      topKdcCategories: [],
-      topAuthors: [],
-      monthlyActivity: [],
-      activityPercentile: 0,
-      activityRankLabel: '아직 순위가 집계되지 않았습니다',
-      averagePublishYear: 0,
-      readingAge: 0,
-      readingAgeComment: '',
-      tasteSummaryTitle: '',
-      tasteSummaryDescription: '',
-      topBookIds: [],
-    };
-  }
-
-  const attachedBooksMap = new Map<number, Book>();
-  memberLoans.forEach((l) => {
-    if (l.book) attachedBooksMap.set(l.bookId, l.book);
-  });
-  memberLogs.forEach((r) => {
-    if (r.book) attachedBooksMap.set(r.bookId, r.book);
-  });
-
-  const usedBooks = uniqueBookIds
-    .map((id) => attachedBooksMap.get(id) ?? books.find((b) => b.bookId === id))
-    .filter((b): b is Book => Boolean(b));
-
-  const kdcCounts = new Map<KdcCode, { name: string; count: number; color: string }>();
-  const authorCounts = new Map<number, number>();
-  let yearSum = 0;
-  let yearCount = 0;
-
-  usedBooks.forEach((book) => {
-    if (book.kdcCode) {
-      const prevKdc = kdcCounts.get(book.kdcCode);
-      kdcCounts.set(book.kdcCode, {
-        name: book.kdcName,
-        count: (prevKdc?.count ?? 0) + 1,
-        color: KDC_COLOR_MAP[book.kdcCode],
-      });
-    }
-    book.authorIds.forEach((aid) => {
-      authorCounts.set(aid, (authorCounts.get(aid) ?? 0) + 1);
-    });
-    if (typeof book.publishYear === 'number') {
-      yearSum += book.publishYear;
-      yearCount += 1;
-    }
-  });
-
-  const topKdcCategories = Array.from(kdcCounts.entries())
-    .map(([code, val]) => ({ code, ...val }))
-    .sort((a, b) => b.count - a.count);
-
-  const topAuthors = Array.from(authorCounts.entries())
-    .map(([authorId, count]) => {
-      const a = authors.find((item) => item.authorId === authorId);
-      return {
-        authorId,
-        name: a?.name ?? '미상',
-        count,
-      };
-    })
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
-
-  const months = ['1월', '2월', '3월', '4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월'];
-  const monthlyActivity = months.map((m, idx) => {
-    const mm = String(idx + 1).padStart(2, '0');
-    const lCount = memberLoans.filter((l) => l.loanDate.startsWith(`2026-${mm}`)).length;
-    const rCount = memberLogs.filter((r) => r.readDate.startsWith(`2026-${mm}`)).length;
-    return { month: m, loans: lCount, readingLogs: rCount };
-  });
-
-  const avgYear = yearCount > 0 ? Math.round(yearSum / yearCount) : 2022;
-  const readingAge = Math.max(19, Math.min(48, Math.round(24 + (2022 - avgYear) * 1.1)));
-
-  return {
-    hasEnoughData: true,
-    periodLabel: '2026년 1월 1일 — 2026년 11월 30일',
-    uniqueBookCount: uniqueBookIds.length,
-    loanCount: memberLoans.length,
-    readingLogCount: memberLogs.length,
-    topKdcCategories,
-    topAuthors,
-    monthlyActivity,
-    activityPercentile: 6,
-    activityRankLabel: '시연 이용자 100명 중 상위 6% (6위)',
-    averagePublishYear: avgYear,
-    readingAge,
-    readingAgeComment: `이용하신 도서의 평균 발행연도(${avgYear}년)를 다른 연령대 이용자 취향과 비교해 본 재미 지수입니다. 동시대 문학과 과학의 흐름에 민감하게 반응하는 독서 감각입니다.`,
-    tasteSummaryTitle: '동시대 문학과 과학의 경계를 걷는 탐험가',
-    tasteSummaryDescription:
-      '한국 현대소설의 섬세한 감정선과 다정한 과학 교양서를 균형 있게 넘나들며, 매달 꾸준한 기록으로 자신만의 서재를 채웠습니다.',
-    topBookIds: uniqueBookIds.slice(0, 5),
-  };
-}

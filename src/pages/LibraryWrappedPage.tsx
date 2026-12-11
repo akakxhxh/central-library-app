@@ -1,76 +1,132 @@
-import React, { useState } from 'react';
-import { AlertTriangle, ArrowLeft, BookOpen, Check, ChevronLeft, ChevronRight, Download, LayoutGrid, Play, Share2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Info,
+  LayoutGrid,
+  Library,
+  Loader2,
+  MessageSquare,
+  Play,
+  RefreshCw,
+  Repeat,
+  Share2,
+} from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
-import { computeWrappedSummary } from '../data/mockData';
-import { hasIncompleteWrappedData } from '../services/libraryService';
+import { fetchMyWrappedApi } from '../services/libraryService';
 import {
   AppRoute,
-  Author,
-  Book,
-  LoanRecord,
+  LibraryWrappedSummary,
   MemberProfile,
-  ReadingLog,
 } from '../types/library';
 import { AuthorAvatar } from '../components/media/AuthorAvatar';
 import { BookCover } from '../components/media/BookCover';
 
 interface LibraryWrappedPageProps {
   currentUser: MemberProfile | null;
-  books: Book[];
-  authors: Author[];
-  loans: LoanRecord[];
-  loansTotal?: number;
-  readingLogs: ReadingLog[];
-  readingLogsTotal?: number;
+  authLoading?: boolean;
+  refreshSignal?: number;
   onNavigate: (route: AppRoute) => void;
   onOpenAuth: (mode: 'login' | 'signup') => void;
 }
 
+function getKstCurrentYear(): number {
+  const formatted = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+  }).format(new Date());
+  const parsed = Number(formatted);
+  return Number.isInteger(parsed) && parsed >= 2000 ? parsed : 2026;
+}
+
 export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   currentUser,
-  books,
-  authors,
-  loans,
-  loansTotal,
-  readingLogs,
-  readingLogsTotal,
+  authLoading = false,
+  refreshSignal = 0,
   onNavigate,
   onOpenAuth,
 }) => {
+  const defaultYear = getKstCurrentYear();
+  const [selectedYear, setSelectedYear] = useState<number>(defaultYear);
+  const [summary, setSummary] = useState<LibraryWrappedSummary | null>(null);
+  const [wrappedLoading, setWrappedLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
   const [slideIndex, setSlideIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'story' | 'grid'>('story');
   const [shareCopied, setShareCopied] = useState(false);
+  const [showAllBooks, setShowAllBooks] = useState(false);
 
-  const effectiveLoansTotal = loansTotal ?? loans.length;
-  const effectiveLogsTotal = readingLogsTotal ?? readingLogs.length;
-  const isIncompleteData = currentUser
-    ? hasIncompleteWrappedData({
-        loadedLoansCount: loans.length,
-        totalLoansCount: effectiveLoansTotal,
-        loadedReadingLogsCount: readingLogs.length,
-        totalReadingLogsCount: effectiveLogsTotal,
+  // Reset year & slide when active user logs out or switches
+  useEffect(() => {
+    setSummary(null);
+    setErrorMsg(null);
+    setSlideIndex(0);
+    setShowAllBooks(false);
+    setSelectedYear(getKstCurrentYear());
+  }, [currentUser?.memberId]);
+
+  useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+    if (!currentUser) {
+      setSummary(null);
+      setErrorMsg(null);
+      setWrappedLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setWrappedLoading(true);
+    setErrorMsg(null);
+
+    fetchMyWrappedApi(selectedYear, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setSummary(data);
+        setSlideIndex(0);
+        setShowAllBooks(false);
       })
-    : false;
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setSummary(null);
+        setErrorMsg(
+          err instanceof Error
+            ? err.message
+            : '연말 독서 결산 데이터를 불러오는 중 오류가 발생했습니다.'
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setWrappedLoading(false);
+        }
+      });
 
-  const summary =
-    currentUser && !isIncompleteData
-      ? computeWrappedSummary(currentUser, loans, readingLogs, books, authors)
-      : null;
+    return () => {
+      controller.abort();
+    };
+  }, [authLoading, currentUser?.memberId, selectedYear, reloadTick, refreshSignal]);
 
-  // Export clean Library Wrapped PNG summary card using native Canvas
+  // Export clean Library Wrapped PNG summary card using native Canvas (strictly zero PII)
   const handleDownloadCard = () => {
-    if (!currentUser || isIncompleteData || !summary || !summary.hasEnoughData) return;
+    if (!currentUser || !summary || !summary.hasActivity) return;
     const canvas = document.createElement('canvas');
     canvas.width = 900;
     canvas.height = 1200;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Background
     ctx.fillStyle = '#121212';
     ctx.fillRect(0, 0, 900, 1200);
 
-    // Bold diagonal geometric accents
     ctx.fillStyle = '#C9F56A';
     ctx.fillRect(0, 0, 900, 18);
     ctx.fillStyle = '#1F1F1F';
@@ -78,19 +134,17 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
     ctx.arc(820, 180, 180, 0, Math.PI * 2);
     ctx.fill();
 
-    // Header
     ctx.fillStyle = '#C9F56A';
     ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('2026 LIBRARY WRAPPED', 64, 96);
+    ctx.fillText(`${summary.year} LIBRARY WRAPPED`, 64, 96);
 
     ctx.fillStyle = '#A7A7A7';
     ctx.font = '20px sans-serif';
-    ctx.fillText(`${currentUser.nickname}님의 독서 결산 · ${summary.periodLabel}`, 64, 134);
+    ctx.fillText(`${summary.memberNickname}님의 독서 결산 · ${summary.periodLabel}`, 64, 134);
 
-    // Core KPI numbers
     ctx.fillStyle = '#F5F5F5';
     ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(summary.tasteSummaryTitle, 64, 215);
+    ctx.fillText(summary.readingType?.title ?? '나만의 연간 독서 기록', 64, 215);
 
     const drawStat = (x: number, y: number, label: string, val: string) => {
       ctx.fillStyle = '#1E1E1E';
@@ -99,56 +153,93 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
       ctx.font = '20px sans-serif';
       ctx.fillText(label, x + 24, y + 48);
       ctx.fillStyle = '#C9F56A';
-      ctx.font = 'bold 46px sans-serif';
+      ctx.font = 'bold 44px sans-serif';
       ctx.fillText(val, x + 24, y + 108);
     };
 
-    drawStat(64, 270, '이용한 고유 도서', `${summary.uniqueBookCount}권`);
-    drawStat(330, 270, '도서관 대출 기록', `${summary.loanCount}건`);
-    drawStat(596, 270, '직접 독서 기록', `${summary.readingLogCount}건`);
+    drawStat(64, 270, '이용한 고유 도서', `${summary.basicMetrics.uniqueBooks}권`);
+    drawStat(330, 270, '도서관 대출 기록', `${summary.basicMetrics.loanRecords}건`);
+    drawStat(596, 270, '직접 독서 기록', `${summary.basicMetrics.manualReadingRecords}건`);
 
-    // Top KDC & Authors
     ctx.fillStyle = '#F5F5F5';
     ctx.font = 'bold 26px sans-serif';
     ctx.fillText('올해 가장 많이 만난 분야', 64, 490);
-    summary.topKdcCategories.slice(0, 4).forEach((cat, i) => {
-      const y = 524 + i * 64;
-      ctx.fillStyle = cat.color;
-      ctx.fillRect(64, y, Math.max(180, 560 - i * 95), 48);
-      ctx.fillStyle = '#080808';
-      ctx.font = 'bold 24px sans-serif';
-      ctx.fillText(`${i + 1}. ${cat.code} ${cat.name} (${cat.count}권)`, 84, y + 32);
-    });
+    if (summary.genres.categories.length === 0) {
+      ctx.fillStyle = '#A7A7A7';
+      ctx.font = '22px sans-serif';
+      ctx.fillText(
+        summary.genres.uncategorizedCount > 0
+          ? `분류 미지정 도서 ${summary.genres.uncategorizedCount}권`
+          : '분야 통계 없음',
+        64,
+        545
+      );
+    } else {
+      summary.genres.categories.slice(0, 4).forEach((cat, i) => {
+        const y = 524 + i * 64;
+        ctx.fillStyle = cat.color;
+        ctx.fillRect(64, y, Math.max(220, 560 - i * 85), 48);
+        ctx.fillStyle = '#080808';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(
+          `${i + 1}. ${cat.code} ${cat.name} (${cat.uniqueBookCount}권 · ${cat.percentage}%)`,
+          84,
+          y + 32
+        );
+      });
+    }
 
     ctx.fillStyle = '#F5F5F5';
     ctx.font = 'bold 26px sans-serif';
     ctx.fillText('가장 사랑한 작가', 64, 835);
-    summary.topAuthors.slice(0, 3).forEach((a, i) => {
-      ctx.fillStyle = '#D4D4D4';
-      ctx.font = '24px sans-serif';
-      ctx.fillText(`${i + 1}. ${a.name} (${a.count}권)`, 64, 882 + i * 40);
-    });
+    if (summary.authors.topAuthors.length === 0) {
+      ctx.fillStyle = '#A7A7A7';
+      ctx.font = '22px sans-serif';
+      ctx.fillText('지은이·원작자 정보 없음', 64, 885);
+    } else {
+      summary.authors.topAuthors.slice(0, 3).forEach((a, i) => {
+        ctx.fillStyle = '#D4D4D4';
+        ctx.font = '24px sans-serif';
+        ctx.fillText(`${i + 1}. ${a.authorName} (${a.uniqueBookCount}권)`, 64, 882 + i * 40);
+      });
+    }
 
-    // Reading age badge box
+    // Reading age badge box (honest fallback if insufficient samples)
     ctx.fillStyle = '#F5F2EB';
     ctx.fillRect(540, 810, 296, 220);
     ctx.fillStyle = '#111111';
     ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('나의 독서 나이', 572, 856);
-    ctx.fillStyle = '#84CC16';
-    ctx.font = 'bold 88px sans-serif';
-    ctx.fillText(`${summary.readingAge}세`, 572, 956);
-    ctx.fillStyle = '#333333';
-    ctx.font = '16px sans-serif';
-    ctx.fillText(`평균 발행연도 ${summary.averagePublishYear}년 기준`, 572, 1002);
+    ctx.fillText('참고 독서 연령대', 568, 856);
+    if (summary.readingAge.readingAgeGroup) {
+      ctx.fillStyle = '#65A30D';
+      ctx.font = 'bold 58px sans-serif';
+      ctx.fillText(summary.readingAge.readingAgeGroup, 568, 945);
+      ctx.fillStyle = '#333333';
+      ctx.font = '16px sans-serif';
+      ctx.fillText(
+        `평균 발행연도 ${summary.readingAge.averagePublicationYear ?? '-'}년`,
+        568,
+        992
+      );
+    } else {
+      ctx.fillStyle = '#475569';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('표본 부족', 568, 935);
+      ctx.fillStyle = '#333333';
+      ctx.font = '15px sans-serif';
+      ctx.fillText(
+        `유효 발행연도 ${summary.readingAge.validPublicationYearCount}/${summary.readingAge.minSampleThreshold}권`,
+        568,
+        992
+      );
+    }
 
-    // Footer
     ctx.fillStyle = '#A7A7A7';
     ctx.font = '18px sans-serif';
-    ctx.fillText(`${BRAND_CONFIG.name} · ${summary.activityRankLabel}`, 64, 1138);
+    ctx.fillText(`${BRAND_CONFIG.name} · ${summary.ranking.rankLabel}`, 64, 1138);
 
     const link = document.createElement('a');
-    link.download = `library-wrapped-2026-${currentUser.nickname}.png`;
+    link.download = `library-wrapped-${summary.year}-${summary.memberNickname}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
@@ -159,7 +250,34 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
     setTimeout(() => setShareCopied(false), 2000);
   };
 
-  if (currentUser && isIncompleteData) {
+  const selectableYears =
+    summary?.availableYears && summary.availableYears.length > 0
+      ? summary.availableYears
+      : Array.from(new Set([defaultYear, defaultYear - 1, selectedYear])).sort((a, b) => b - a);
+
+  const renderYearSelector = () => (
+    <div className="flex items-center gap-1.5">
+      <label htmlFor="wrapped-year-select" className="text-xs font-semibold text-[#64748B] dark:text-[#A7A7A7]">
+        결산 연도
+      </label>
+      <select
+        id="wrapped-year-select"
+        value={selectedYear}
+        disabled={wrappedLoading}
+        onChange={(e) => setSelectedYear(Number(e.target.value))}
+        className="rounded-sm border border-[#DDE4EC] bg-white px-2.5 py-1.5 text-xs font-bold text-[#183B60] focus:outline-none focus:ring-1 focus:ring-[#006EB5] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#F5F5F5]"
+      >
+        {selectableYears.map((yr) => (
+          <option key={yr} value={yr}>
+            {yr}년
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+
+  // State 1: Auth checking
+  if (authLoading) {
     return (
       <div className="space-y-6 pb-12">
         <button
@@ -171,55 +289,21 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <span>도서관 홈으로</span>
         </button>
 
-        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 dark:border-white/10 dark:bg-[#1B1B1B]">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
-            <AlertTriangle className="h-7 w-7" />
-          </div>
-
-          <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
-            2026 LIBRARY WRAPPED · 전체 통계 집계 대기 안내
-          </p>
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
-            전체 독서·대출 이력 집계가 아직 제공되지 않았습니다
+        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-10 text-center space-y-4 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+          <h1 className="text-lg font-bold text-[#183B60] dark:text-[#F5F5F5]">
+            회원 로그인 상태를 확인하고 있습니다...
           </h1>
-
-          <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
-            현재 화면에는 페이지네이션된 일부 이력만 불러와진 상태이므로, 부정확한 부분 통계를 연간 독서 결산으로 표시하지 않습니다. 전체 이력 기반 연간 집계 API 연동 후 정확한 결산 리포트를 제공합니다.
+          <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+            인증 확인이 끝나면 회원님의 연간 독서 결산 데이터를 불러옵니다.
           </p>
-
-          <div className="mx-auto max-w-md rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-xs font-mono-num text-[#183B60] dark:border-white/10 dark:bg-[#252525] dark:text-[#E5E5E5] space-y-1.5">
-            <p>
-              도서관 대출 이력: 불러온 {loans.length.toLocaleString()}건 / 전체 {effectiveLoansTotal.toLocaleString()}건
-            </p>
-            <p>
-              직접 독서 기록: 불러온 {readingLogs.length.toLocaleString()}건 / 전체 {effectiveLogsTotal.toLocaleString()}건
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'reading-logs' })}
-              className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
-            >
-              독서 기록 · 대출 내역 보기
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'my-library', tab: 'overview' })}
-              className="rounded-sm border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
-            >
-              나의 도서관으로
-            </button>
-          </div>
         </div>
       </div>
     );
   }
 
-  // Guest or Insufficient Data State (Never fabricate fake stats!)
-  if (!currentUser || !summary || !summary.hasEnoughData) {
+  // State 2: Unauthenticated Guest
+  if (!currentUser) {
     return (
       <div className="space-y-6 pb-12">
         <button
@@ -237,51 +321,180 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           </div>
 
           <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
-            2026 LIBRARY WRAPPED · 분석 기간: 2026년 1월 1일 — 2026년 11월 30일
+            {defaultYear} LIBRARY WRAPPED · 개인 맞춤형 연간 독서 결산
           </p>
 
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
-            {!currentUser
-              ? '로그인 후 나만의 연말 독서 결산을 확인하세요'
-              : `${currentUser.nickname}님의 독서 기록이 아직 부족합니다`}
+            로그인 후 나만의 연말 독서 결산을 확인하세요
           </h1>
 
           <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
-            {!currentUser
-              ? 'Library Wrapped는 2026년 1월 1일부터 11월 30일까지의 실제 도서관 대출 기록과 직접 등록한 독서 기록을 바탕으로 생성됩니다.'
-              : '분석 기간 내 대출 기록 또는 직접 등록한 독서 기록이 1건 이상 있어야 연말 독서 결산 리포트를 생성할 수 있습니다. 가상의 데이터를 임의로 생성하지 않습니다.'}
+            Library Wrapped는 회원님의 실제 도서관 대출 이력, 수기 독서 기록, 개인 라이브러리 및 커뮤니티 활동을 데이터베이스에서 실시간 집계하여 생성됩니다.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            {!currentUser ? (
-              <button
-                type="button"
-                onClick={() => onOpenAuth('login')}
-                className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
-              >
-                로그인하고 결산 보기
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'reading-logs' })}
-                className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
-              >
-                독서 기록 등록하러 가기
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            >
+              로그인하고 결산 보기
+            </button>
           </div>
         </div>
       </div>
     );
   }
 
-  const maxMonthly = Math.max(
-    1,
-    ...summary.monthlyActivity.map((m) => m.loans + m.readingLogs)
-  );
+  // State 3: Loading from TiDB Cloud
+  if (wrappedLoading) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'home' })}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>도서관 홈으로</span>
+          </button>
+          {renderYearSelector()}
+        </div>
 
-  // Story slides inspired by attached Spotify Wrapped visual reference
+        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-10 sm:p-12 text-center space-y-4 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-[#006EB5] dark:text-[#C9F56A]" />
+          <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A]">
+            {selectedYear} LIBRARY WRAPPED · SERVER AGGREGATION
+          </p>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+            {currentUser.nickname}님의 {selectedYear}년 독서 결산을 집계하고 있습니다...
+          </h1>
+          <p className="text-xs text-[#64748B] dark:text-[#A7A7A7]">
+            전체 대출 기록·수기 독서 기록·작가 전거제어·코호트 통계를 조회하고 있습니다.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // State 4: API Error + Retry
+  if (errorMsg || !summary) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'home' })}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>도서관 홈으로</span>
+          </button>
+          {renderYearSelector()}
+        </div>
+
+        <div className="mx-auto max-w-2xl rounded-sm border border-red-200 bg-white p-8 sm:p-12 text-center space-y-5 dark:border-red-500/30 dark:bg-[#1B1B1B]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400">
+            <AlertTriangle className="h-7 w-7" />
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+            연말 독서 결산 조회에 실패했습니다
+          </h1>
+          <p className="text-sm text-[#64748B] dark:text-[#A7A7A7]">
+            {errorMsg ?? '데이터베이스 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.'}
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setReloadTick((t) => t + 1)}
+              className="inline-flex items-center gap-2 rounded-sm bg-[#183B60] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808]"
+            >
+              <RefreshCw className="h-4 w-4" />
+              <span>다시 시도</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'my-library', tab: 'overview' })}
+              className="rounded-sm border border-[#DDE4EC] bg-white px-5 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+            >
+              나의 도서관으로
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // State 5: Zero reading activity in selected year (Never fabricate fake rank/genres/age!)
+  if (!summary.hasActivity) {
+    return (
+      <div className="space-y-6 pb-12">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'home' })}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#183B60] dark:text-[#A7A7A7] dark:hover:text-[#F5F5F5]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>도서관 홈으로</span>
+          </button>
+          {renderYearSelector()}
+        </div>
+
+        <div className="mx-auto max-w-2xl rounded-sm border border-[#DDE4EC] bg-white p-8 sm:p-12 text-center space-y-5 dark:border-white/10 dark:bg-[#1B1B1B]">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] text-[#006EB5] dark:border-white/10 dark:bg-[#252525] dark:text-[#C9F56A]">
+            <BookOpen className="h-7 w-7" />
+          </div>
+
+          <p className="text-xs font-semibold tracking-wide text-[#006EB5] dark:text-[#C9F56A] font-mono-num">
+            {summary.year} LIBRARY WRAPPED · 집계 기간: {summary.periodLabel}
+          </p>
+
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+            {summary.memberNickname}님의 {summary.year}년 독서 기록이 아직 없습니다
+          </h1>
+
+          <p className="text-sm text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
+            집계 기간({summary.periodLabel}) 내 대출 기록과 직접 등록한 독서 기록이 모두 0건이므로 독서 순위, 분야 분포, 작가 통계 및 독서 연령대를 임의로 생성하지 않습니다.
+          </p>
+
+          <div className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-4 text-left text-xs space-y-2 dark:border-white/10 dark:bg-[#252525]">
+            <p className="font-bold text-[#183B60] dark:text-[#F5F5F5]">
+              {summary.year}년 도서관 서재 · 커뮤니티 활동 현황 (KST 기준)
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-num text-[#334155] dark:text-[#D4D4D4]">
+              <div>생성 라이브러리: {summary.socialActivity.librariesCreatedInYear}개</div>
+              <div>저장한 서재: {summary.socialActivity.librarySavesInYear}개</div>
+              <div>가입 커뮤니티: {summary.socialActivity.communitiesJoinedInYear}개</div>
+              <div>작성 글/댓글: {summary.socialActivity.postsCreatedInYear}/{summary.socialActivity.commentsCreatedInYear}</div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'reading-logs' })}
+              className="rounded-sm bg-[#183B60] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#006EB5] dark:bg-[#C9F56A] dark:text-[#080808] dark:hover:bg-[#d8fa8a]"
+            >
+              독서 기록 등록하러 가기
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'explore', tab: 'all' })}
+              className="rounded-sm border border-[#DDE4EC] bg-white px-6 py-2.5 text-sm font-semibold text-[#183B60] hover:bg-[#F5F7FA] dark:border-white/10 dark:bg-[#252525] dark:text-[#F5F5F5]"
+            >
+              도서 자료 탐색하기
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const maxMonthly = Math.max(1, summary.maxMonthlyActivityCount);
+  const topGenre = summary.genres.topGenre;
+
   const slides = [
     // Slide 0: Intro + Core Numbers
     (
@@ -305,55 +518,63 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           />
         </svg>
 
-        <div className="relative z-10 flex items-center justify-between">
+        <div className="relative z-10 flex items-center justify-between gap-2">
           <span className="font-mono-num text-xs font-bold tracking-wider text-[#C9F56A]">
-            2026 LIBRARY WRAPPED
+            {summary.year} LIBRARY WRAPPED
           </span>
-          <span className="font-mono-num text-xs text-[#A7A7A7]">
+          <span className="font-mono-num text-[11px] text-[#A7A7A7] text-right">
             {summary.periodLabel}
           </span>
         </div>
 
-        <div className="relative z-10 space-y-5 my-auto py-6">
+        <div className="relative z-10 space-y-4 my-auto py-4">
           <p className="text-sm font-semibold text-[#A7A7A7]">
-            {currentUser.nickname}님의 2026년 독서 여정
+            {summary.memberNickname}님의 {summary.year}년 독서 여정
           </p>
           <h2 className="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">
             올해 총{' '}
             <span className="text-[#C9F56A] font-mono-num">
-              {summary.uniqueBookCount}권
+              {summary.basicMetrics.uniqueBooks}권
             </span>
             의 책과 함께했습니다.
           </h2>
-          <div className="grid grid-cols-2 gap-3 pt-2 max-w-md">
-            <div className="rounded-lg bg-white/10 p-4">
+          <div className="grid grid-cols-2 gap-3 pt-1 max-w-md">
+            <div className="rounded-lg bg-white/10 p-3.5">
               <p className="text-xs text-[#A7A7A7]">도서관 대출 기록</p>
-              <p className="mt-1 font-mono-num text-3xl font-extrabold text-[#F5F5F5]">
-                {summary.loanCount}건
+              <p className="mt-1 font-mono-num text-2xl sm:text-3xl font-extrabold text-[#F5F5F5]">
+                {summary.basicMetrics.loanRecords}건
               </p>
             </div>
-            <div className="rounded-lg bg-[#C9F56A] p-4 text-[#080808]">
+            <div className="rounded-lg bg-[#C9F56A] p-3.5 text-[#080808]">
               <p className="text-xs font-semibold text-[#080808]/75">
                 직접 등록한 독서 기록
               </p>
-              <p className="mt-1 font-mono-num text-3xl font-extrabold">
-                {summary.readingLogCount}건
+              <p className="mt-1 font-mono-num text-2xl sm:text-3xl font-extrabold">
+                {summary.basicMetrics.manualReadingRecords}건
               </p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono-num text-[#D4D4D4]">
+            <span>고유 활동 {summary.basicMetrics.uniqueActivities}건</span>
+            <span>활동 일수 {summary.basicMetrics.activeDays}일</span>
+            {summary.mostActiveMonthLabel && (
+              <span className="text-[#C9F56A]">최다 활동월: {summary.mostActiveMonthLabel}</span>
+            )}
+          </div>
         </div>
 
-        <div className="relative z-10 border-t border-white/15 pt-4 flex items-center justify-between text-xs text-[#A7A7A7]">
-          <span>{summary.activityRankLabel}</span>
-          <span>시연용 분석 데이터</span>
+        <div className="relative z-10 border-t border-white/15 pt-4 flex items-center justify-between gap-2 text-xs text-[#A7A7A7]">
+          <span className="truncate">{summary.ranking.rankLabel}</span>
+          <span className="shrink-0 font-mono-num">
+            {summary.isCurrentYear ? `기준일 ${summary.asOfDate}` : `${summary.year}년 연간`}
+          </span>
         </div>
       </div>
     ),
 
-    // Slide 1: Top Authors (Reference Card 1: Dark striped backdrop + white label bars)
+    // Slide 1: Top Authors (Verified canonical authority-controlled authors, 지은이/원작 only)
     (
       <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#1C1C1C] p-6 sm:p-8 flex flex-col justify-between text-[#F5F5F5]">
-        {/* Bold striped corner blocks like reference screenshot */}
         <svg
           viewBox="0 0 400 500"
           className="pointer-events-none absolute inset-0 h-full w-full"
@@ -393,14 +614,23 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
         </div>
 
         <div className="relative z-10 my-auto space-y-2.5 py-4 max-w-md mx-auto w-full">
-          {summary.topAuthors.map((item, idx) => {
-            const fullAuthor = authors.find((a) => a.authorId === item.authorId);
-            return (
+          {summary.authors.topAuthors.length === 0 ? (
+            <div className="rounded-lg bg-[#262626]/95 p-5 text-center space-y-2 border border-white/10">
+              <p className="text-sm font-bold text-[#F5F5F5]">
+                지은이·원작자 정보가 등록된 도서가 없습니다
+              </p>
+              <p className="text-xs text-[#A7A7A7] leading-relaxed">
+                {summary.authors.authorNotice ??
+                  '옮긴이·그림 참여자 외 지은이·원작자 역할 데이터가 없어 작가 순위를 산출하지 않았습니다.'}
+              </p>
+            </div>
+          ) : (
+            summary.authors.topAuthors.map((item, idx) => (
               <button
-                key={item.authorId}
+                key={item.canonicalAuthorId}
                 type="button"
                 onClick={() =>
-                  onNavigate({ name: 'author', authorId: item.authorId })
+                  onNavigate({ name: 'author', authorId: item.canonicalAuthorId })
                 }
                 className="flex w-full items-center gap-3 text-left group"
               >
@@ -408,19 +638,28 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
                   {idx + 1}
                 </span>
                 <div className="h-14 w-14 shrink-0 overflow-hidden bg-[#252525] p-1">
-                  {fullAuthor && <AuthorAvatar author={fullAuthor} textClass="text-lg" />}
+                  <AuthorAvatar
+                    author={{
+                      authorId: item.canonicalAuthorId,
+                      canonicalAuthorId: item.canonicalAuthorId,
+                      name: item.authorName,
+                      hasVerifiedImage: false,
+                      representativeColor: item.representativeColor,
+                    }}
+                    textClass="text-lg"
+                  />
                 </div>
                 <div className="flex-1 bg-[#F5F5F5] px-3.5 py-2.5 text-[#080808] transition-transform group-hover:translate-x-1">
-                  <p className="text-sm sm:text-base font-extrabold leading-tight">
-                    {item.name}
+                  <p className="text-sm sm:text-base font-extrabold leading-tight truncate">
+                    {item.authorName}
                   </p>
                   <p className="text-[11px] font-semibold text-[#080808]/65 font-mono-num">
-                    이용 도서 {item.count}권
+                    이용 도서 {item.uniqueBookCount}권
                   </p>
                 </div>
               </button>
-            );
-          })}
+            ))
+          )}
         </div>
 
         <div className="relative z-10 text-center">
@@ -435,10 +674,9 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
       </div>
     ),
 
-    // Slide 2: Top Genres (Reference Card 3: Warm white + stacked black bars + colored circles)
+    // Slide 2: Top Genres (KDC + explicit uncategorized)
     (
       <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#F5F2EB] p-6 sm:p-8 flex flex-col justify-between text-[#111111]">
-        {/* Decorative geometric circles behind genre stack */}
         <svg
           viewBox="0 0 400 500"
           className="pointer-events-none absolute inset-0 h-full w-full"
@@ -458,39 +696,57 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
         </div>
 
         <div className="relative z-10 my-auto space-y-2.5 max-w-md mx-auto w-full">
-          {summary.topKdcCategories.slice(0, 5).map((cat, idx) => (
-            <div key={cat.code} className="flex items-center gap-3">
-              <span className="w-5 font-mono-num text-sm font-extrabold">
-                {idx + 1}
-              </span>
-              <div
-                className="bg-[#111111] px-4 py-2.5 text-[#F5F5F5] flex items-center justify-between gap-4"
-                style={{ width: `${Math.max(58, 100 - idx * 10)}%` }}
-              >
-                <span className="text-lg sm:text-xl font-extrabold tracking-tight truncate">
-                  {cat.code} {cat.name}
-                </span>
-                <span
-                  className="font-mono-num text-xs font-bold px-2 py-0.5 text-[#111111] shrink-0"
-                  style={{ backgroundColor: cat.color }}
-                >
-                  {cat.count}권
-                </span>
-              </div>
+          {summary.genres.categories.length === 0 ? (
+            <div className="rounded-lg bg-white/85 p-5 text-center text-sm font-semibold text-[#334155]">
+              KDC 분류 정보가 등록된 도서가 없어 분야 순위를 표시하지 않았습니다.
             </div>
-          ))}
+          ) : (
+            summary.genres.categories.slice(0, 5).map((cat, idx) => (
+              <div key={cat.code} className="flex items-center gap-3">
+                <span className="w-5 font-mono-num text-sm font-extrabold">
+                  {idx + 1}
+                </span>
+                <div
+                  className="bg-[#111111] px-4 py-2.5 text-[#F5F5F5] flex items-center justify-between gap-3"
+                  style={{ width: `${Math.max(64, 100 - idx * 9)}%` }}
+                >
+                  <span className="text-base sm:text-lg font-extrabold tracking-tight truncate">
+                    {cat.code} {cat.name}
+                  </span>
+                  <span
+                    className="font-mono-num text-xs font-bold px-2 py-0.5 text-[#111111] shrink-0"
+                    style={{ backgroundColor: cat.color }}
+                  >
+                    {cat.uniqueBookCount}권 ({cat.percentage}%)
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+          {summary.genres.uncategorizedCount > 0 && (
+            <div className="flex items-center justify-between rounded-sm bg-white/80 px-3 py-1.5 text-xs font-semibold text-[#475569]">
+              <span>미분류 도서 (KDC 미기재)</span>
+              <span className="font-mono-num">
+                {summary.genres.uncategorizedCount}권 ({summary.genres.uncategorizedPercentage}%)
+              </span>
+            </div>
+          )}
         </div>
 
-        <div className="relative z-10 text-center">
-          <p className="text-xs font-semibold text-[#111111]/70">
-            1위 분야: {summary.topKdcCategories[0]?.code}{' '}
-            {summary.topKdcCategories[0]?.name}
+        <div className="relative z-10 text-center space-y-0.5">
+          <p className="text-xs font-semibold text-[#111111]/80">
+            {topGenre
+              ? `1위 분야: ${topGenre.code} ${topGenre.name} (${topGenre.percentage}%)`
+              : 'KDC 미분류 도서만 기록됨'}
+          </p>
+          <p className="text-[11px] text-[#111111]/60">
+            {summary.genres.ratioDenominatorNote}
           </p>
         </div>
       </div>
     ),
 
-    // Slide 3: Reading Age (Reference Card 2: Giant outlined lime numeral + fine black swirl line)
+    // Slide 3: Reading Age (Cohort-based or transparent insufficient-data fallback)
     (
       <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#F5F2EB] p-6 sm:p-8 flex flex-col justify-between text-[#111111]">
         <svg
@@ -522,76 +778,97 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
 
         <div className="relative z-10 text-center pt-4">
           <p className="text-base font-extrabold text-[#111111]">
-            당신의 독서 나이
+            당신의 독서 연령대 지표
           </p>
-          <p className="mt-1 text-[11px] font-medium text-[#111111]/65">
-            이용 도서의 평균 발행연도({summary.averagePublishYear}년) 비교 기반
+          <p className="mt-1 text-[11px] font-medium text-[#111111]/70">
+            {summary.readingAge.averagePublicationYear !== null
+              ? `이용 도서 평균 발행연도 ${summary.readingAge.averagePublicationYear}년 (유효 ${summary.readingAge.validPublicationYearCount}권)`
+              : `유효 발행연도 도서 ${summary.readingAge.validPublicationYearCount}권`}
           </p>
         </div>
 
         <div className="relative z-10 my-auto text-center">
-          <p
-            className="font-display text-[108px] sm:text-[132px] font-black leading-none tracking-tighter text-[#9FE832]"
-            style={{
-              WebkitTextStroke: '3px #111111',
-            }}
-          >
-            {summary.readingAge}
-          </p>
-          <p className="mx-auto mt-4 max-w-sm text-sm font-bold leading-relaxed text-[#111111]">
-            {summary.readingAgeComment}
-          </p>
+          {summary.readingAge.readingAgeGroup ? (
+            <>
+              <p
+                className="font-display text-[84px] sm:text-[104px] font-black leading-none tracking-tighter text-[#9FE832]"
+                style={{
+                  WebkitTextStroke: '2.5px #111111',
+                }}
+              >
+                {summary.readingAge.readingAgeGroup}
+              </p>
+              <p className="mx-auto mt-4 max-w-sm text-xs sm:text-sm font-bold leading-relaxed text-[#111111]">
+                {summary.readingAge.readingAgeComment}
+              </p>
+            </>
+          ) : (
+            <div className="mx-auto max-w-sm rounded-lg border border-[#111111]/20 bg-white/90 p-5 space-y-2">
+              <p className="text-xl font-extrabold text-[#183B60]">
+                발행연도 표본 부족
+              </p>
+              <p className="text-xs text-[#334155] leading-relaxed">
+                {summary.readingAge.insufficientReason ??
+                  summary.readingAge.readingAgeComment}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="relative z-10 text-center pb-2">
-          <span className="inline-block rounded-full bg-[#111111] px-4 py-1.5 text-xs font-semibold text-[#F5F5F5]">
-            재미로 보는 발행연도 세대 지수
+          <span className="inline-block rounded-full bg-[#111111] px-4 py-1.5 text-[11px] font-semibold text-[#F5F5F5]">
+            가상 회원 연령 코호트 평균 발행연도 비교 · 참고 지표
           </span>
         </div>
       </div>
     ),
 
-    // Slide 4: Monthly Activity + Final Summary Card (Share & PNG Download)
+    // Slide 4: 12-Month Activity + Top Books + Final Summary Card
     (
       <div className="relative h-full w-full overflow-hidden rounded-xl bg-[#181818] p-6 sm:p-8 flex flex-col justify-between text-[#F5F5F5] border border-white/10">
         <div>
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#C9F56A]">
-              2026 LIBRARY WRAPPED · 종합 카드
+              {summary.year} LIBRARY WRAPPED · 종합 카드
             </span>
             <span className="font-mono-num text-[11px] text-[#A7A7A7]">
               {summary.periodLabel}
             </span>
           </div>
-          <h3 className="mt-2 text-2xl sm:text-3xl font-extrabold leading-snug">
-            {summary.tasteSummaryTitle}
+          <h3 className="mt-2 text-xl sm:text-2xl font-extrabold leading-snug">
+            {summary.readingType?.title ?? '나만의 연간 독서 결산'}
           </h3>
-          <p className="mt-1.5 text-xs sm:text-sm text-[#A7A7A7] leading-relaxed">
-            {summary.tasteSummaryDescription}
+          <p className="mt-1 text-xs text-[#A7A7A7] leading-relaxed line-clamp-2">
+            {summary.readingType?.description}
           </p>
         </div>
 
-        {/* Monthly Activity Sparkbars */}
-        <div className="my-4 rounded-lg bg-[#222222] p-4">
-          <div className="mb-2 flex items-center justify-between text-xs">
-            <span className="font-semibold text-[#F5F5F5]">월별 독서 활동</span>
-            <span className="font-semibold text-[#C9F56A]">
-              {summary.activityRankLabel}
+        {/* 12-Month Activity Sparkbars (1월 ~ 12월) */}
+        <div className="my-3 rounded-lg bg-[#222222] p-3.5">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-[#F5F5F5]">월별 독서 활동 (1~12월)</span>
+            <span className="font-semibold text-[#C9F56A] truncate">
+              {summary.ranking.rankLabel}
             </span>
           </div>
-          <div className="grid grid-cols-11 gap-1.5 items-end h-20">
+          <div className="grid grid-cols-12 gap-1 items-end h-20">
             {summary.monthlyActivity.map((m) => {
-              const total = m.loans + m.readingLogs;
-              const pct = Math.round((total / maxMonthly) * 100);
+              const pct = Math.round((m.activityCount / maxMonthly) * 100);
+              const barHeight = m.activityCount === 0 ? 4 : Math.max(10, Math.round(pct * 0.52));
               return (
-                <div key={m.month} className="flex flex-col items-center gap-1 h-full justify-end">
+                <div
+                  key={m.month}
+                  className="flex flex-col items-center gap-1 h-full justify-end"
+                  title={`${m.label}: 고유 활동 ${m.activityCount}건 (대출 ${m.loanCount} / 직접 기록 ${m.manualCount})`}
+                >
                   <div
-                    className="w-full rounded-t bg-[#C9F56A]"
-                    style={{ height: `${Math.max(8, pct * 0.55)}px` }}
-                    title={`${m.month}: 대출 ${m.loans} / 기록 ${m.readingLogs}`}
+                    className={`w-full rounded-t ${
+                      m.activityCount > 0 ? 'bg-[#C9F56A]' : 'bg-white/15'
+                    }`}
+                    style={{ height: `${barHeight}px` }}
                   />
                   <span className="font-mono-num text-[10px] text-[#A7A7A7]">
-                    {m.month.replace('월', '')}
+                    {m.month}
                   </span>
                 </div>
               );
@@ -599,26 +876,29 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           </div>
         </div>
 
-        {/* Top Books Row */}
+        {/* Top Annual Books Row */}
         <div>
           <p className="mb-2 text-xs font-semibold text-[#A7A7A7]">
-            올해를 대표하는 나의 책
+            올해를 대표하는 나의 책 ({summary.annualBooks.length}권 중 상위 {Math.min(5, summary.annualBooks.length)}권)
           </p>
           <div className="grid grid-cols-5 gap-2">
-            {summary.topBookIds.map((bid) => {
-              const b = books.find((item) => item.bookId === bid);
-              if (!b) return null;
-              return (
-                <button
-                  key={bid}
-                  type="button"
-                  onClick={() => onNavigate({ name: 'book', bookId: bid })}
-                  className="text-left hover:opacity-90"
-                >
-                  <BookCover book={b} compact />
-                </button>
-              );
-            })}
+            {summary.annualBooks.slice(0, 5).map((entry) => (
+              <button
+                key={entry.book.isbn}
+                type="button"
+                onClick={() =>
+                  onNavigate({
+                    name: 'book',
+                    bookId: entry.book.bookId,
+                    isbn: entry.book.isbn,
+                  })
+                }
+                className="text-left hover:opacity-90"
+                title={entry.book.title}
+              >
+                <BookCover book={entry.book} compact />
+              </button>
+            ))}
           </div>
         </div>
 
@@ -650,8 +930,12 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
     ),
   ];
 
+  const displayedAnnualBooks = showAllBooks
+    ? summary.annualBooks
+    : summary.annualBooks.slice(0, 10);
+
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-8 pb-12">
       {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#DDE4EC] pb-4 dark:border-white/10">
         <div className="flex items-center gap-3">
@@ -668,12 +952,13 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
               {BRAND_CONFIG.wrappedTitle}
             </h1>
             <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] font-mono-num">
-              분석 기간: {summary.periodLabel} · 시연용 데이터
+              집계 기간: {summary.periodLabel} · 실제 독서 데이터 기반
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {renderYearSelector()}
           <button
             type="button"
             onClick={() => setViewMode('story')}
@@ -701,9 +986,9 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
         </div>
       </div>
 
+      {/* Story / Grid Visual Wrapped Cards */}
       {viewMode === 'story' ? (
         <div className="mx-auto max-w-[460px] space-y-4">
-          {/* Progress Segmented Bars */}
           <div className="grid grid-cols-5 gap-1.5">
             {slides.map((_, idx) => (
               <button
@@ -722,10 +1007,8 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
             ))}
           </div>
 
-          {/* Active Story Card */}
           <div className="h-[580px] sm:h-[620px]">{slides[slideIndex]}</div>
 
-          {/* Story Controls */}
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -763,6 +1046,279 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           ))}
         </div>
       )}
+
+      {/* Detailed Transparent Annual Statistics Panels */}
+      <div className="space-y-6 border-t border-[#DDE4EC] pt-8 dark:border-white/10">
+        {/* 1. Core Summary & Reading Type Basis */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-4 dark:border-white/10 dark:bg-[#161616]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5] flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+                <span>{summary.year}년 독서 활동 세부 요약</span>
+              </h2>
+              <span className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                {summary.basicMetrics.firstActivityDate} ~ {summary.basicMetrics.lastActivityDate}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono-num">
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">고유 도서</p>
+                <p className="mt-1 text-xl font-extrabold text-[#183B60] dark:text-[#C9F56A]">
+                  {summary.basicMetrics.uniqueBooks}권
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">고유 활동</p>
+                <p className="mt-1 text-xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.basicMetrics.uniqueActivities}건
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">대출 / 수기</p>
+                <p className="mt-1 text-xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.basicMetrics.loanRecords} / {summary.basicMetrics.manualReadingRecords}
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">활동 일수</p>
+                <p className="mt-1 text-xl font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.basicMetrics.activeDays}일
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] leading-relaxed flex items-start gap-1.5">
+              <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#006EB5]" />
+              <span>{summary.activityDefinitionNote}</span>
+            </p>
+          </div>
+
+          <div className="lg:col-span-5 rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-3 dark:border-white/10 dark:bg-[#161616]">
+            <p className="text-xs font-bold text-[#006EB5] dark:text-[#C9F56A]">
+              규칙 기반 독서 유형 분석
+            </p>
+            <h3 className="text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+              {summary.readingType?.title}
+            </h3>
+            <p className="text-xs text-[#334155] dark:text-[#D4D4D4] leading-relaxed">
+              {summary.readingType?.description}
+            </p>
+            <div className="rounded-sm bg-[#F5F7FA] p-3 text-[11px] text-[#475569] dark:bg-[#222222] dark:text-[#A7A7A7] space-y-1">
+              <p className="font-semibold text-[#183B60] dark:text-[#F5F5F5]">
+                {summary.readingType?.criteriaSummary}
+              </p>
+              <p className="font-mono-num">
+                순위 비교: {summary.ranking.rankLabel} (코호트 평균 {summary.ranking.averageBooks ?? 0}권)
+              </p>
+              <p>{summary.ranking.tieRuleNote}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. Cohort Reading Age Comparison & Author Notice */}
+        <section className="rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-4 dark:border-white/10 dark:bg-[#161616]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                독서 연령대 코호트 비교 상세
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] mt-0.5">
+                {summary.readingAge.disclaimer}
+              </p>
+            </div>
+            {summary.readingAge.readingAgeGroup && (
+              <span className="rounded-sm bg-[#EAF2F8] px-3 py-1 text-xs font-bold text-[#183B60] dark:bg-[#252525] dark:text-[#C9F56A]">
+                내 평균 발행연도 {summary.readingAge.averagePublicationYear}년 → {summary.readingAge.readingAgeGroup}
+              </span>
+            )}
+          </div>
+
+          {summary.readingAge.ageGroupCohortAverages.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {summary.readingAge.ageGroupCohortAverages.map((cohort) => {
+                const isMatched = summary.readingAge.readingAgeGroup === cohort.ageGroup;
+                return (
+                  <div
+                    key={cohort.ageGroup}
+                    className={`rounded-sm border p-3 text-xs space-y-1 ${
+                      isMatched
+                        ? 'border-[#006EB5] bg-[#EAF2F8]/70 dark:border-[#C9F56A] dark:bg-[#C9F56A]/10'
+                        : 'border-[#DDE4EC] bg-[#F5F7FA] dark:border-white/10 dark:bg-[#222222]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-bold text-[#183B60] dark:text-[#F5F5F5]">
+                      <span>{cohort.ageGroup}</span>
+                      {isMatched && (
+                        <span className="text-[10px] text-[#006EB5] dark:text-[#C9F56A]">
+                          가장 가까움
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono-num text-sm font-extrabold text-[#111111] dark:text-[#F5F5F5]">
+                      {cohort.cohortAveragePublicationYear}년
+                    </p>
+                    <p className="font-mono-num text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                      가상회원 {cohort.memberCount}명 · 도서 {cohort.bookSampleCount}건
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {summary.authors.authorNotice && (
+            <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] flex items-start gap-1.5">
+              <Info className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#006EB5]" />
+              <span>{summary.authors.authorNotice}</span>
+            </p>
+          )}
+        </section>
+
+        {/* 3. Repeated Books & Social Activity */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-6 rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-3 dark:border-white/10 dark:bg-[#161616]">
+            <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5] flex items-center gap-2">
+              <Repeat className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+              <span>반복 이용 도서 ({summary.repeatedBooks.repeatedBookCount}권)</span>
+            </h2>
+            {summary.repeatedBooks.items.length === 0 ? (
+              <p className="text-xs text-[#64748B] dark:text-[#A7A7A7] py-4">
+                {summary.year}년 기간 중 서로 다른 날짜에 2회 이상 대출하거나 독서 기록한 도서가 아직 없습니다.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {summary.repeatedBooks.items.map((item) => (
+                  <div
+                    key={item.isbn13}
+                    className="rounded-sm border border-[#DDE4EC] bg-[#F5F7FA] p-3 text-xs space-y-1 dark:border-white/10 dark:bg-[#222222]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#183B60] dark:text-[#F5F5F5] truncate">
+                        {item.title}
+                      </span>
+                      <span className="shrink-0 font-mono-num font-bold text-[#006EB5] dark:text-[#C9F56A]">
+                        {item.activityCount}회 이용
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">
+                      {item.note} · 기록일: {item.activityDates.join(', ')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-6 rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-3 dark:border-white/10 dark:bg-[#161616]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5] flex items-center gap-2">
+                <Library className="h-4 w-4 text-[#006EB5] dark:text-[#C9F56A]" />
+                <span>{summary.year}년 서재 · 독서 커뮤니티 활동</span>
+              </h2>
+              <span className="text-[11px] text-[#64748B] dark:text-[#A7A7A7] flex items-center gap-1">
+                <MessageSquare className="h-3.5 w-3.5" />
+                KST 기준
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono-num text-xs">
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">생성 라이브러리</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.librariesCreatedInYear}개
+                  <span className="ml-1 text-[11px] font-normal text-[#64748B]">
+                    (전체 {summary.socialActivity.totalOwnedLibraries})
+                  </span>
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">서재 등록 도서</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.libraryBooksAddedInYear}건
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">서재 저장</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.librarySavesInYear}건
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">가입 커뮤니티</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.communitiesJoinedInYear}개
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">게시글 / 댓글</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.postsCreatedInYear} / {summary.socialActivity.commentsCreatedInYear}
+                </p>
+              </div>
+              <div className="rounded-sm bg-[#F5F7FA] p-3 dark:bg-[#222222]">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7]">등록한 좋아요</p>
+                <p className="mt-1 text-lg font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                  {summary.socialActivity.postLikesInYear}건
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#64748B] dark:text-[#A7A7A7] leading-relaxed">
+              {summary.socialActivity.remainingRecordsNote}
+            </p>
+          </div>
+        </section>
+
+        {/* 4. Annual Unique Books List */}
+        {summary.annualBooks.length > 0 && (
+          <section className="rounded-sm border border-[#DDE4EC] bg-white p-5 space-y-4 dark:border-white/10 dark:bg-[#161616]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-[#183B60] dark:text-[#F5F5F5]">
+                {summary.year}년 함께한 전체 도서 ({summary.annualBooks.length}권)
+              </h2>
+              {summary.annualBooks.length > 10 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllBooks((v) => !v)}
+                  className="text-xs font-bold text-[#006EB5] hover:underline dark:text-[#C9F56A]"
+                >
+                  {showAllBooks ? '접기' : `전체 ${summary.annualBooks.length}권 모두 보기`}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              {displayedAnnualBooks.map((item) => (
+                <button
+                  key={item.book.isbn}
+                  type="button"
+                  onClick={() =>
+                    onNavigate({
+                      name: 'book',
+                      bookId: item.book.bookId,
+                      isbn: item.book.isbn,
+                    })
+                  }
+                  className="group text-left space-y-1.5"
+                >
+                  <BookCover book={item.book} />
+                  <p className="text-xs font-bold text-[#183B60] group-hover:text-[#006EB5] line-clamp-1 dark:text-[#F5F5F5] dark:group-hover:text-[#C9F56A]">
+                    {item.book.title}
+                  </p>
+                  <p className="text-[11px] text-[#64748B] truncate dark:text-[#A7A7A7]">
+                    {item.book.authorNames.join(', ') || '저자 정보 없음'}
+                  </p>
+                  <p className="font-mono-num text-[10px] text-[#64748B] dark:text-[#A7A7A7]">
+                    최근 {item.lastActivityDate} · {item.activityCount}회
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 };

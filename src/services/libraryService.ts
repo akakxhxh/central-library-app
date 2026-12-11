@@ -15,6 +15,7 @@ import {
   KdcCode,
   LibraryCollection,
   LibraryDetailResult,
+  LibraryWrappedSummary,
   LoanRecord,
   MemberProfile,
   MemberRecommendationsResult,
@@ -1967,19 +1968,47 @@ export function mergePaginatedItemsByKey<T>(
   return merged;
 }
 
-export function hasIncompleteWrappedData(params: {
-  loadedLoansCount: number;
-  totalLoansCount: number;
-  loadedReadingLogsCount: number;
-  totalReadingLogsCount: number;
-}): boolean {
-  const {
-    loadedLoansCount,
-    totalLoansCount,
-    loadedReadingLogsCount,
-    totalReadingLogsCount,
-  } = params;
-  return totalLoansCount > loadedLoansCount || totalReadingLogsCount > loadedReadingLogsCount;
+interface ApiWrappedAnnualBookDto {
+  book: ApiBookDto;
+  activityCount: number;
+  loanCount: number;
+  manualCount: number;
+  lastActivityDate: string;
+}
+
+interface ApiWrappedSummaryDto
+  extends Omit<LibraryWrappedSummary, 'annualBooks'> {
+  annualBooks: ApiWrappedAnnualBookDto[];
+}
+
+export async function fetchMyWrappedApi(
+  year?: number,
+  signal?: AbortSignal
+): Promise<LibraryWrappedSummary> {
+  const params = new URLSearchParams();
+  if (typeof year === 'number' && Number.isInteger(year)) {
+    params.set('year', String(year));
+  }
+  const qs = params.toString();
+  const url = qs ? `/api/me/wrapped?${qs}` : '/api/me/wrapped';
+
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '연말 독서 결산 데이터를 불러오지 못했습니다.');
+  }
+  const data = (await res.json()) as ApiWrappedSummaryDto;
+  return {
+    ...data,
+    annualBooks: data.annualBooks.map((item) => ({
+      ...item,
+      book: mapApiBookToBook(item.book),
+    })),
+  };
 }
 
 // ---------- Reading Community API Clients & Mappers ----------
