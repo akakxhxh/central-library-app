@@ -1,4 +1,12 @@
 import {
+  AdminBookDemandData,
+  AdminBookDemandSort,
+  AdminBookDemandView,
+  AdminCommunityActivityData,
+  AdminDataQualityData,
+  AdminKdcDemandData,
+  AdminOverviewData,
+  AdminUserActivityData,
   AgeGroup,
   Author,
   AuthorIdentityStatus,
@@ -953,6 +961,8 @@ export interface ApiAuthMemberDto {
   ageGroup: AgeGroup;
   accountStatus: 'active' | 'disabled';
   onboardingCompleted: boolean;
+  isAdmin?: boolean;
+  adminRole?: 'admin' | null;
   createdAt: string;
   lastLoginAt: string | null;
   favoriteAuthorIds: number[];
@@ -960,6 +970,7 @@ export interface ApiAuthMemberDto {
 }
 
 export function mapAuthMemberToProfile(dto: ApiAuthMemberDto): MemberProfile {
+  const isAdmin = Boolean(dto.isAdmin) && dto.adminRole === 'admin';
   return {
     memberId: dto.memberId,
     loginId: dto.email,
@@ -968,6 +979,8 @@ export function mapAuthMemberToProfile(dto: ApiAuthMemberDto): MemberProfile {
     ageGroup: dto.ageGroup,
     accountStatus: dto.accountStatus,
     onboardingCompleted: dto.onboardingCompleted,
+    isAdmin,
+    adminRole: isAdmin ? 'admin' : null,
     lastLoginAt: dto.lastLoginAt,
     favoriteAuthorIds: dto.favoriteAuthorIds,
     favoriteAuthors: dto.favoriteAuthors.map(mapApiAuthorToAuthor),
@@ -2397,6 +2410,165 @@ export async function fetchPostsApi(
     totalPages: data.totalPages,
   };
 }
+
+// ============================================================
+// Librarian / Admin Analytics Read-Only APIs
+// ============================================================
+
+export async function fetchAdminOverviewApi(
+  options?: { refresh?: boolean },
+  signal?: AbortSignal
+): Promise<AdminOverviewData> {
+  const params = new URLSearchParams();
+  if (options?.refresh) params.set('refresh', 'true');
+  const qs = params.toString();
+  const res = await fetch(`/api/admin/overview${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '관리자 종합 현황 데이터를 불러오지 못했습니다.');
+  }
+  return (await res.json()) as AdminOverviewData;
+}
+
+export async function fetchAdminKdcDemandApi(
+  options?: { refresh?: boolean },
+  signal?: AbortSignal
+): Promise<AdminKdcDemandData> {
+  const params = new URLSearchParams();
+  if (options?.refresh) params.set('refresh', 'true');
+  const qs = params.toString();
+  const res = await fetch(`/api/admin/kdc-demand${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, 'KDC 분야별 장서 수요 분석 데이터를 불러오지 못했습니다.');
+  }
+  return (await res.json()) as AdminKdcDemandData;
+}
+
+export async function fetchAdminBookDemandApi(
+  options?: {
+    view?: AdminBookDemandView;
+    sort?: AdminBookDemandSort;
+    kdc?: string;
+    q?: string;
+    page?: number;
+    limit?: number;
+    maxCopies?: number;
+    minLoans?: number;
+    minLoansPerCopy?: number;
+    refresh?: boolean;
+  },
+  signal?: AbortSignal
+): Promise<AdminBookDemandData> {
+  const params = new URLSearchParams();
+  if (options?.view) params.set('view', options.view);
+  if (options?.sort) params.set('sort', options.sort);
+  if (options?.kdc) params.set('kdc', options.kdc);
+  if (options?.q) params.set('q', options.q);
+  if (options?.page) params.set('page', String(options.page));
+  if (options?.limit) params.set('limit', String(options.limit));
+  if (options?.maxCopies !== undefined) params.set('maxCopies', String(options.maxCopies));
+  if (options?.minLoans !== undefined) params.set('minLoans', String(options.minLoans));
+  if (options?.minLoansPerCopy !== undefined) {
+    params.set('minLoansPerCopy', String(options.minLoansPerCopy));
+  }
+  if (options?.refresh) params.set('refresh', 'true');
+
+  const res = await fetch(`/api/admin/book-demand?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '도서별 수요 분석 데이터를 불러오지 못했습니다.');
+  }
+  const raw = (await res.json()) as Omit<AdminBookDemandData, 'items'> & {
+    items: {
+      book: ApiBookDto;
+      copyCount: number;
+      totalLoans: number;
+      loansPerCopy: number | null;
+    }[];
+  };
+
+  return {
+    ...raw,
+    items: raw.items.map((item) => ({
+      book: mapApiBookToBook(item.book),
+      copyCount: item.copyCount,
+      totalLoans: item.totalLoans,
+      loansPerCopy: item.loansPerCopy,
+    })),
+  };
+}
+
+export async function fetchAdminUserActivityApi(
+  options?: { year?: number; refresh?: boolean },
+  signal?: AbortSignal
+): Promise<AdminUserActivityData> {
+  const params = new URLSearchParams();
+  if (options?.year) params.set('year', String(options.year));
+  if (options?.refresh) params.set('refresh', 'true');
+  const qs = params.toString();
+  const res = await fetch(`/api/admin/user-activity${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '이용자 활동 분석 데이터를 불러오지 못했습니다.');
+  }
+  return (await res.json()) as AdminUserActivityData;
+}
+
+export async function fetchAdminCommunityActivityApi(
+  options?: { refresh?: boolean },
+  signal?: AbortSignal
+): Promise<AdminCommunityActivityData> {
+  const params = new URLSearchParams();
+  if (options?.refresh) params.set('refresh', 'true');
+  const qs = params.toString();
+  const res = await fetch(`/api/admin/community-activity${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '커뮤니티 활동 분석 데이터를 불러오지 못했습니다.');
+  }
+  return (await res.json()) as AdminCommunityActivityData;
+}
+
+export async function fetchAdminDataQualityApi(
+  options?: { refresh?: boolean },
+  signal?: AbortSignal
+): Promise<AdminDataQualityData> {
+  const params = new URLSearchParams();
+  if (options?.refresh) params.set('refresh', 'true');
+  const qs = params.toString();
+  const res = await fetch(`/api/admin/data-quality${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw await parseErrorResponse(res, '데이터 품질 진단 정보를 불러오지 못했습니다.');
+  }
+  return (await res.json()) as AdminDataQualityData;
+}
+
 
 export async function fetchCommunityPostsApi(
   communityId: string,

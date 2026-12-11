@@ -176,7 +176,7 @@ export const SitemapPage: React.FC<SitemapPageProps> = ({
                     onClick={() => onNavigate({ name: 'admin' })}
                     className="text-[#64748B] hover:text-[#006EB5] dark:text-[#A7A7A7] dark:hover:text-[#C9F56A]"
                   >
-                    · 사서·관리자 전용(시연)
+                    · 사서·관리자 전용
                   </button>
                 </li>
               </ul>

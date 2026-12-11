@@ -1203,7 +1203,15 @@ export default function App() {
       case 'legal':
         return <LegalDocPage docKey={route.doc} onNavigate={navigate} />;
       case 'admin':
-        return <AdminDashboardPage onNavigate={navigate} />;
+        return (
+          <AdminDashboardPage
+            currentUser={currentUser}
+            authLoading={authLoading}
+            onNavigate={navigate}
+            onOpenAuth={(mode) => setAuthModalMode(mode)}
+            onNotify={notify}
+          />
+        );
     }
   };
 

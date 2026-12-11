@@ -608,3 +608,330 @@ export interface ApiWrappedSummaryResponse {
     remainingRecordsNote: string;
   };
 }
+
+// ============================================================
+// Librarian / Admin Analytics Dashboard DTOs (Read-Only)
+// ============================================================
+
+export interface AdminResponseMeta {
+  generatedAt: string;
+  cached: boolean;
+  cacheTtlSeconds: number;
+  cacheExpiresAt: string;
+  sourceNotes: string[];
+}
+
+export interface AdminKdcDemandRow {
+  kdcCode: UiKdcCode | '미분류';
+  dbCode: string | null;
+  kdcName: string;
+  color: string;
+  titleCount: number;
+  copyCount: number;
+  totalLoans: number;
+  unusedTitleCount: number;
+  unusedTitleRatePct: number;
+  titleSharePct: number;
+  copySharePct: number;
+  loanSharePct: number;
+  loansPerCopy: number | null;
+  loansPerTitle: number | null;
+  demandGapPctP: number;
+  relativeDemandIndex: number | null;
+  demandBand: 'high' | 'balanced' | 'low' | 'unknown';
+  demandNote: string;
+}
+
+export interface AdminOverviewResponse {
+  meta: AdminResponseMeta;
+  period: {
+    year: number;
+    kstToday: string;
+    periodStart: string;
+    periodEnd: string;
+  };
+  catalog: {
+    totalBooks: number;
+    booksWithPopularityCount: number;
+    totalCopies: number;
+    totalCatalogLoans: number;
+    overallLoansPerCopy: number | null;
+    rawAuthorRecordsCount: number;
+    canonicalAuthorCacheCount: number;
+  };
+  members: {
+    totalMembers: number;
+    virtualMembersCount: number;
+    authenticatedAccountsCount: number;
+    activeAuthAccountsCount: number;
+    disabledAuthAccountsCount: number;
+    nonAdminAuthAccountsCount: number;
+    adminMembersCount: number;
+    activeAdminMembersCount: number;
+    overlapExplanation: string;
+  };
+  activity: {
+    totalLoans: number;
+    activeLoansCount: number;
+    totalReadingLogs: number;
+    totalFavoriteAuthors: number;
+    totalLibraries: number;
+    publicLibrariesCount: number;
+    totalLibraryBooks: number;
+    totalLibrarySaves: number;
+    totalCommunities: number;
+    totalCommunityMemberships: number;
+    totalPosts: number;
+    totalComments: number;
+    totalPostLikes: number;
+  };
+  monthlyActivityTrend: {
+    month: number;
+    label: string;
+    loanCount: number;
+    manualLogCount: number;
+    distinctBooks: number;
+  }[];
+  kdcSummary: AdminKdcDemandRow[];
+  topDemandHighlights: {
+    highestDemandIndex: AdminKdcDemandRow[];
+    lowestDemandIndex: AdminKdcDemandRow[];
+  };
+  topCommunities: {
+    communityId: string;
+    communityName: string;
+    communityType: CommunityType;
+    memberCount: number;
+    postCount: number;
+    commentCount: number;
+    likeCount: number;
+    totalEngagement: number;
+  }[];
+}
+
+export interface AdminKdcDemandResponse {
+  meta: AdminResponseMeta;
+  totals: {
+    totalTitles: number;
+    categorizedTitles: number;
+    uncategorizedTitles: number;
+    totalCopies: number;
+    totalLoans: number;
+    overallLoansPerCopy: number | null;
+    overallLoansPerTitle: number | null;
+    totalUnusedTitles: number;
+    overallUnusedRatePct: number;
+  };
+  categories: AdminKdcDemandRow[];
+  uncategorizedRow: AdminKdcDemandRow;
+  disclaimer: string;
+}
+
+export type AdminBookDemandView =
+  | 'top_loans'
+  | 'high_loans_per_copy'
+  | 'acquisition_candidates'
+  | 'zero_loans';
+
+export type AdminBookDemandSort =
+  | 'loans_desc'
+  | 'loans_per_copy_desc'
+  | 'copies_asc'
+  | 'copies_desc'
+  | 'pub_year_desc'
+  | 'title_asc';
+
+export interface AdminBookDemandItem {
+  book: ApiBook;
+  copyCount: number;
+  totalLoans: number;
+  loansPerCopy: number | null;
+}
+
+export interface AdminBookDemandResponse {
+  meta: AdminResponseMeta;
+  view: AdminBookDemandView;
+  sort: AdminBookDemandSort;
+  kdc: string;
+  q: string;
+  thresholds: {
+    maxCopies: number;
+    minLoans: number;
+    minLoansPerCopy: number;
+  };
+  viewDescription: string;
+  disclaimer: string;
+  items: AdminBookDemandItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface AdminAgeGroupActivityRow {
+  ageGroup: string;
+  memberCount: number;
+  activeReaderCount: number;
+  activeReaderRatePct: number;
+  loanCount: number;
+  manualLogCount: number;
+  distinctBooksCount: number;
+  distinctActivitiesCount: number;
+  avgDistinctBooksPerMember: number;
+  avgDistinctBooksPerActiveReader: number;
+  lowSampleWarning: boolean;
+  topKdc: {
+    kdcCode: UiKdcCode;
+    kdcName: string;
+    color: string;
+    activityCount: number;
+    sharePct: number;
+  }[];
+}
+
+export interface AdminFavoriteAuthorRankRow {
+  canonicalAuthorId: number;
+  authorName: string;
+  identityStatus: AuthorIdentityStatus;
+  representativeColor: string;
+  primaryKdc: UiKdcCode | null;
+  favoriteMemberCount: number;
+  catalogBookCount: number;
+  catalogTotalLoans: number;
+}
+
+export interface AdminUserActivityResponse {
+  meta: AdminResponseMeta;
+  year: number;
+  availableYears: number[];
+  kstToday: string;
+  periodStart: string;
+  periodEnd: string;
+  cohortDefinition: {
+    excludesAdmins: boolean;
+    excludedAdminCount: number;
+    cohortTotalMembers: number;
+    virtualMembersInCohort: number;
+    generalAuthMembersInCohort: number;
+    activeReadersInYear: number;
+    activeReaderRatePct: number;
+    note: string;
+  };
+  yearTotals: {
+    loanCount: number;
+    manualLogCount: number;
+    totalRawRecords: number;
+    distinctBooks: number;
+    distinctActivities: number;
+  };
+  monthlyActivity: {
+    month: number;
+    label: string;
+    loanCount: number;
+    manualLogCount: number;
+    distinctBooks: number;
+    distinctActivities: number;
+  }[];
+  ageGroupStats: AdminAgeGroupActivityRow[];
+  favoriteAuthorsRank: AdminFavoriteAuthorRankRow[];
+  libraryActivity: {
+    totalLibraries: number;
+    publicLibraries: number;
+    privateLibraries: number;
+    createdInYear: number;
+    totalLibraryBooks: number;
+    totalLibrarySaves: number;
+    savesInYear: number;
+    avgBooksPerLibrary: number;
+  };
+}
+
+export interface AdminCommunityRow {
+  communityId: string;
+  communityName: string;
+  communityType: CommunityType;
+  kdcCode: UiKdcCode | null;
+  kdcName: string | null;
+  canonicalAuthorId: number | null;
+  authorName: string | null;
+  representativeColor: string;
+  memberCount: number;
+  postCount: number;
+  commentCount: number;
+  likeCount: number;
+  totalEngagement: number;
+  latestActivityAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminCommunityActivityResponse {
+  meta: AdminResponseMeta;
+  summary: {
+    totalCommunities: number;
+    totalMemberships: number;
+    totalPosts: number;
+    totalComments: number;
+    totalLikes: number;
+    totalEngagement: number;
+    byType: {
+      type: CommunityType;
+      label: string;
+      communityCount: number;
+      memberCount: number;
+      postCount: number;
+      commentCount: number;
+      likeCount: number;
+    }[];
+  };
+  communities: AdminCommunityRow[];
+  publicLibrariesSummary: {
+    publicLibrariesCount: number;
+    publicLibrariesTotalBooks: number;
+    publicLibrariesTotalSaves: number;
+    topPublicLibraries: {
+      libraryId: string;
+      title: string;
+      bookCount: number;
+      saveCount: number;
+      createdAt: string;
+    }[];
+  };
+}
+
+export interface AdminDataQualityResponse {
+  meta: AdminResponseMeta;
+  schema: {
+    tablesCount: number;
+    viewsCount: number;
+  };
+  authorityAndCatalog: {
+    totalBooks: number;
+    rawAuthorRecordsCount: number;
+    canonicalAuthorCacheCount: number;
+    authorAuthoritiesCount: number;
+    authorityMapVerifiedCount: number;
+    authorityMapUncertainCount: number;
+    authorityMapNeedsReviewCount: number;
+    authorityScopeNote: string;
+  };
+  integrityChecks: {
+    booksUncategorizedKdc: number;
+    booksInvalidKdcCode: number;
+    booksMissingPopularity: number;
+    orphanBookPopularity: number;
+    popularityNullOrNonPositiveCopies: number;
+    popularityNullOrNegativeLoans: number;
+    booksZeroLoans: number;
+    booksMissingPubYear: number;
+    booksWithoutAuthors: number;
+  };
+  bookAuthorRoles: {
+    totalLinks: number;
+    roles: {
+      role: string;
+      count: number;
+      sharePct: number;
+    }[];
+  };
+  readOnlyNotice: string;
+}

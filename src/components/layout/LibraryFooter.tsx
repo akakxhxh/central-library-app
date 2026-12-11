@@ -83,7 +83,7 @@ export const LibraryFooter: React.FC<LibraryFooterProps> = ({ onNavigate }) => {
             className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-md border border-[#DDE4EC] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#334155] hover:bg-[#EAF2F8] dark:border-white/10 dark:bg-[#1A1A1A] dark:text-[#A7A7A7] dark:hover:bg-[#252525] dark:hover:text-[#F5F5F5] whitespace-nowrap shrink-0"
           >
             <ShieldAlert className="h-3.5 w-3.5 text-[#006EB5] dark:text-[#7CC4FA]" />
-            <span>사서·관리자 전용 (시연)</span>
+            <span>사서·관리자 전용</span>
           </button>
         </div>
       </div>

@@ -8,6 +8,7 @@ import {
   Menu,
   Moon,
   Search,
+  ShieldCheck,
   Sun,
   User,
   X,
@@ -375,6 +376,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     <Award className="h-4 w-4" />
                     <span>연말 독서 결산</span>
                   </button>
+
+                  {currentUser.isAdmin && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onNavigate({ name: 'admin' });
+                        setMenuOpen(false);
+                      }}
+                      className="mt-1 flex w-full items-center gap-2.5 rounded-sm border border-[#183B60]/15 bg-[#EAF2F8]/60 px-3 py-2 text-sm font-bold text-[#183B60] hover:bg-[#EAF2F8] dark:border-[#C9F56A]/25 dark:bg-[#192814] dark:text-[#C9F56A] dark:hover:bg-[#22381B]"
+                    >
+                      <ShieldCheck className="h-4 w-4 shrink-0" />
+                      <span>사서·관리자 대시보드</span>
+                    </button>
+                  )}
 
                   <div className="mt-1 border-t border-[#DDE4EC] dark:border-white/10 pt-1">
                     <button

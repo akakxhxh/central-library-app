@@ -24,6 +24,8 @@ export interface AuthMemberDto {
   ageGroup: AllowedAgeGroup | string;
   accountStatus: 'active' | 'disabled';
   onboardingCompleted: boolean;
+  isAdmin: boolean;
+  adminRole: 'admin' | null;
   createdAt: string;
   lastLoginAt: string | null;
   favoriteAuthorIds: number[];
@@ -455,6 +457,7 @@ interface MemberAccountJoinedRow extends RowDataPacket {
   password_hash?: string;
   account_status: 'active' | 'disabled';
   onboarding_completed: number | boolean;
+  admin_role?: string | null;
   nickname: string;
   age_group: string;
   created_at: Date | string;
@@ -465,6 +468,13 @@ interface SessionLookupRow extends MemberAccountJoinedRow {
   session_token_hash: string;
   is_not_expired: number;
   should_touch_last_seen: number;
+}
+
+interface AdminMemberRow extends RowDataPacket {
+  member_id: number;
+  admin_role: string;
+  granted_at: Date | string | null;
+  account_status: 'active' | 'disabled';
 }
 
 interface FavoriteAuthorRow extends RowDataPacket {
@@ -508,6 +518,7 @@ function buildAuthMemberDto(
   row: MemberAccountJoinedRow,
   favs: { ids: number[]; authors: ApiAuthor[] }
 ): AuthMemberDto {
+  const isAdmin = row.admin_role === 'admin' && row.account_status === 'active';
   return {
     memberId: Number(row.member_id),
     email: row.email,
@@ -515,6 +526,8 @@ function buildAuthMemberDto(
     ageGroup: row.age_group,
     accountStatus: row.account_status,
     onboardingCompleted: Boolean(row.onboarding_completed),
+    isAdmin,
+    adminRole: isAdmin ? 'admin' : null,
     createdAt: formatDateIsoOrString(row.created_at) ?? new Date().toISOString(),
     lastLoginAt: formatDateIsoOrString(row.last_login_at),
     favoriteAuthorIds: favs.ids,
@@ -747,12 +760,14 @@ export async function loginMemberAccount(input: {
               ma.email,
               ma.account_status,
               ma.onboarding_completed,
+              am.admin_role,
               ma.created_at,
               ma.last_login_at,
               m.nickname,
               m.age_group
        FROM member_accounts ma
        INNER JOIN members m ON m.member_id = ma.member_id
+       LEFT JOIN admin_members am ON am.member_id = ma.member_id
        WHERE ma.member_id = ?
        LIMIT 1`,
       [memberId]
@@ -794,6 +809,7 @@ export async function authenticateSessionFromRequest(
             ma.email,
             ma.account_status,
             ma.onboarding_completed,
+            am.admin_role,
             ma.created_at,
             ma.last_login_at,
             m.nickname,
@@ -801,6 +817,7 @@ export async function authenticateSessionFromRequest(
      FROM member_sessions s
      INNER JOIN member_accounts ma ON ma.member_id = s.member_id
      INNER JOIN members m ON m.member_id = ma.member_id
+     LEFT JOIN admin_members am ON am.member_id = ma.member_id
      WHERE s.session_token_hash = ?
        AND s.revoked_at IS NULL
      LIMIT 1`,
@@ -838,6 +855,51 @@ export async function requireAuthenticatedMember(req: Request): Promise<AuthMemb
     );
   }
   return member;
+}
+
+export interface AdminMemberContext {
+  member: AuthMemberDto;
+  memberId: number;
+  adminRole: 'admin';
+  grantedAt: string | null;
+}
+
+export async function requireAdminMember(req: Request): Promise<AdminMemberContext> {
+  const member = await requireAuthenticatedMember(req);
+  const pool = getDbPool();
+  const [rows] = await pool.query<AdminMemberRow[]>(
+    `SELECT am.member_id, am.admin_role, am.granted_at, ma.account_status
+     FROM admin_members am
+     INNER JOIN member_accounts ma ON ma.member_id = am.member_id
+     WHERE am.member_id = ?
+     LIMIT 1`,
+    [member.memberId]
+  );
+
+  const adminRow = rows[0];
+  if (
+    !adminRow ||
+    adminRow.admin_role !== 'admin' ||
+    adminRow.account_status !== 'active'
+  ) {
+    throw new AuthServiceError(
+      403,
+      'FORBIDDEN_ADMIN_ACCESS',
+      '사서·관리자 권한이 있는 계정만 접근할 수 있습니다.',
+      '관리자 권한 오류'
+    );
+  }
+
+  return {
+    member: {
+      ...member,
+      isAdmin: true,
+      adminRole: 'admin',
+    },
+    memberId: member.memberId,
+    adminRole: 'admin',
+    grantedAt: formatDateIsoOrString(adminRow.granted_at),
+  };
 }
 
 export async function revokeSessionFromRequest(req: Request): Promise<void> {
