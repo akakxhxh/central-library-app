@@ -1611,7 +1611,7 @@ export async function getAdminCommunityActivity(options?: {
                GROUP BY p.community_id
              ) c_agg ON c_agg.community_id = c.community_id
              LEFT JOIN (
-               SELECT p.community_id, COUNT(*) AS like_cnt, MAX(pl.created_at) AS last_like_at
+               SELECT p.community_id, COUNT(*) AS like_cnt, MAX(pl.liked_at) AS last_like_at
                FROM post_likes pl
                INNER JOIN posts p ON p.post_id = pl.post_id
                GROUP BY p.community_id

@@ -34,6 +34,7 @@ import {
   loginMemberAccount,
   parseCookies,
   registerMemberAccount,
+  requireAdminMember,
   requireAuthenticatedMember,
   revokeSessionFromRequest,
   saveMemberFavoriteAuthors,
@@ -91,6 +92,15 @@ import {
   WrappedServiceError,
   getMemberWrappedSummary,
 } from './server/wrappedService.ts';
+import {
+  AdminAnalyticsError,
+  getAdminBookDemand,
+  getAdminCommunityActivity,
+  getAdminDataQuality,
+  getAdminKdcDemand,
+  getAdminOverview,
+  getAdminUserActivity,
+} from './server/adminAnalyticsService.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -181,6 +191,20 @@ function sendCommunityError(res: Response, err: unknown) {
 
 function sendWrappedError(res: Response, err: unknown) {
   if (err instanceof WrappedServiceError) {
+    res.status(err.httpStatus).json({
+      error: {
+        category: err.category,
+        code: err.code,
+        message: err.message,
+      },
+    });
+    return;
+  }
+  sendAuthError(res, err);
+}
+
+function sendAdminError(res: Response, err: unknown) {
+  if (err instanceof AdminAnalyticsError) {
     res.status(err.httpStatus).json({
       error: {
         category: err.category,
@@ -1209,6 +1233,122 @@ async function startServer() {
     } catch (err) {
       sendCommunityError(res, err);
     }
+  });
+
+  // Librarian / Admin Read-Only Analytics APIs (strictly server-verified admin_members role)
+  app.get('/api/admin/overview', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminOverview({
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.get('/api/admin/kdc-demand', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminKdcDemand({
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.get('/api/admin/book-demand', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminBookDemand({
+        view: readStringParam(req.query.view),
+        sort: readStringParam(req.query.sort),
+        kdc: readStringParam(req.query.kdc),
+        q: readStringParam(req.query.q),
+        page: readNumberParam(req.query.page),
+        limit: readNumberParam(req.query.limit),
+        maxCopies: readNumberParam(req.query.maxCopies),
+        minLoans: readNumberParam(req.query.minLoans),
+        minLoansPerCopy: readNumberParam(req.query.minLoansPerCopy),
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.get('/api/admin/user-activity', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminUserActivity({
+        year: req.query.year,
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.get('/api/admin/community-activity', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminCommunityActivity({
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.get('/api/admin/data-quality', async (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const admin = await requireAdminMember(req);
+      assertNoMemberImpersonation(req, admin.memberId);
+      const data = await getAdminDataQuality({
+        refresh: readStringParam(req.query.refresh) === 'true',
+      });
+      res.status(200).json(data);
+    } catch (err) {
+      sendAdminError(res, err);
+    }
+  });
+
+  app.use('/api/admin', (req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (req.method !== 'GET') {
+      res.status(405).json({
+        error: {
+          category: '허용되지 않은 요청',
+          code: 'METHOD_NOT_ALLOWED',
+          message: '사서·관리자 API는 읽기 전용(GET)만 지원합니다.',
+        },
+      });
+      return;
+    }
+    res.status(404).json({
+      error: {
+        category: '조회 결과 없음',
+        code: 'ADMIN_ENDPOINT_NOT_FOUND',
+        message: '요청하신 관리자 API 경로를 찾을 수 없습니다.',
+      },
+    });
   });
 
   // KDC 10 main classifications with real collection and loan aggregates

@@ -5,14 +5,6 @@ import {
   readDbEnvConfig,
   type ClassifiedDbError,
 } from './db.ts';
-import {
-  getAdminBookDemand,
-  getAdminCommunityActivity,
-  getAdminDataQuality,
-  getAdminKdcDemand,
-  getAdminOverview,
-  getAdminUserActivity,
-} from './adminAnalyticsService.ts';
 
 export interface DbHealthSqlResults {
   connectionTest: number | null;
@@ -447,24 +439,6 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
       };
     }
 
-    const timed = async <T>(fn: () => Promise<T>) => {
-      const t0 = Date.now();
-      const data = await fn();
-      return { ms: Date.now() - t0, data };
-    };
-
-    const ovCold = await timed(() => getAdminOverview({ refresh: true }));
-    const ovWarm = await timed(() => getAdminOverview({ refresh: false }));
-    const kdcCold = await timed(() => getAdminKdcDemand({ refresh: true }));
-    const bdTop = await timed(() => getAdminBookDemand({ view: 'top_loans', limit: 5 }));
-    const bdHpc = await timed(() => getAdminBookDemand({ view: 'high_loans_per_copy', limit: 5 }));
-    const bdAcq = await timed(() => getAdminBookDemand({ view: 'acquisition_candidates', limit: 5 }));
-    const bdZero = await timed(() => getAdminBookDemand({ view: 'zero_loans', limit: 5 }));
-    const bdSearch = await timed(() => getAdminBookDemand({ view: 'top_loans', q: '한강', limit: 5 }));
-    const uaCold = await timed(() => getAdminUserActivity({ refresh: true }));
-    const caCold = await timed(() => getAdminCommunityActivity({ refresh: true }));
-    const dqCold = await timed(() => getAdminDataQuality({ refresh: true }));
-
     return {
       ok: true,
       environment: process.env.NODE_ENV || 'development',
@@ -484,86 +458,6 @@ export async function runDbConnectionDiagnostic(): Promise<DbHealthReport> {
       },
       readingLogsSchema,
       communitySchema,
-      adminVerify: {
-        latenciesMs: {
-          overviewCold: ovCold.ms,
-          overviewWarm: ovWarm.ms,
-          overviewWarmCachedFlag: ovWarm.data.meta.cached,
-          kdcDemandCold: kdcCold.ms,
-          bookDemandTop: bdTop.ms,
-          bookDemandHighLpc: bdHpc.ms,
-          bookDemandAcq: bdAcq.ms,
-          bookDemandZero: bdZero.ms,
-          bookDemandSearchHangang: bdSearch.ms,
-          userActivityCold: uaCold.ms,
-          communityActivityCold: caCold.ms,
-          dataQualityCold: dqCold.ms,
-        },
-        overview: {
-          catalog: ovCold.data.catalog,
-          members: ovCold.data.members,
-          activity: ovCold.data.activity,
-          monthlyTrendSumLoans: ovCold.data.monthlyActivityTrend.reduce((s, m) => s + m.loanCount, 0),
-          monthlyTrendSumManuals: ovCold.data.monthlyActivityTrend.reduce((s, m) => s + m.manualLogCount, 0),
-        },
-        kdcDemand: {
-          totals: kdcCold.data.totals,
-          uncategorizedRow: kdcCold.data.uncategorizedRow,
-          categoriesSummary: kdcCold.data.categories.map((c) => ({
-            kdc: `${c.kdcCode} ${c.kdcName}`,
-            titles: c.titleCount,
-            copies: c.copyCount,
-            loans: c.totalLoans,
-            copyShare: c.copySharePct,
-            loanShare: c.loanSharePct,
-            gap: c.demandGapPctP,
-            rdi: c.relativeDemandIndex,
-            unused: c.unusedTitleCount,
-          })),
-        },
-        bookDemandTotals: {
-          topLoansTotal: bdTop.data.total,
-          topBook: bdTop.data.items[0]?.book.title,
-          highLpcTotal: bdHpc.data.total,
-          highLpcTop: bdHpc.data.items[0]?.book.title,
-          acqCandidatesTotal: bdAcq.data.total,
-          acqTop: bdAcq.data.items[0]?.book.title,
-          zeroLoansTotal: bdZero.data.total,
-          searchHangangTotal: bdSearch.data.total,
-        },
-        userActivity: {
-          year: uaCold.data.year,
-          availableYears: uaCold.data.availableYears,
-          cohortDefinition: uaCold.data.cohortDefinition,
-          yearTotals: uaCold.data.yearTotals,
-          ageGroupStats: uaCold.data.ageGroupStats.map((a) => ({
-            ageGroup: a.ageGroup,
-            members: a.memberCount,
-            active: a.activeReaderCount,
-            loans: a.loanCount,
-            manuals: a.manualLogCount,
-            lowSample: a.lowSampleWarning,
-          })),
-          topFavAuthors: uaCold.data.favoriteAuthorsRank.slice(0, 5),
-          libraryActivity: uaCold.data.libraryActivity,
-        },
-        communityActivity: {
-          summary: caCold.data.summary,
-          communityCount: caCold.data.communities.length,
-          top3ByEngagement: caCold.data.communities.slice(0, 3),
-          publicLibrariesSummary: {
-            cnt: caCold.data.publicLibrariesSummary.publicLibrariesCount,
-            books: caCold.data.publicLibrariesSummary.publicLibrariesTotalBooks,
-            saves: caCold.data.publicLibrariesSummary.publicLibrariesTotalSaves,
-          },
-        },
-        dataQuality: {
-          schema: dqCold.data.schema,
-          authorityAndCatalog: dqCold.data.authorityAndCatalog,
-          integrityChecks: dqCold.data.integrityChecks,
-          bookAuthorRoles: dqCold.data.bookAuthorRoles,
-        },
-      },
     };
   } catch (err) {
     return {
