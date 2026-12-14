@@ -1,7 +1,7 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { getDbPool } from './db.ts';
 import {
-  BookJoinedRow,
+  type BookJoinedRow,
   KDC_UI_META,
   hydrateBooksWithAuthors,
   mapDbKdcToUiCode,
@@ -515,9 +515,16 @@ export function computeAuthorStats(books: ApiBook[]): ApiWrappedSummaryResponse[
 
 export function computeMemberRankFromCounts(
   targetMemberId: number,
-  memberBookCounts: { memberId: number; uniqueBooks: number }[]
+  memberBookCounts: { memberId: number; uniqueBooks: number }[],
+  options?: {
+    isAdminMember?: boolean;
+    excludedAdminMemberIds?: ReadonlySet<number>;
+  }
 ): ApiWrappedSummaryResponse['ranking'] {
-  const activeParticipants = memberBookCounts.filter((item) => item.uniqueBooks > 0);
+  const excludedAdminIds = options?.excludedAdminMemberIds;
+  const activeParticipants = memberBookCounts.filter(
+    (item) => item.uniqueBooks > 0 && !(excludedAdminIds?.has(item.memberId))
+  );
   const participantCount = activeParticipants.length;
 
   const targetEntry = activeParticipants.find((item) => item.memberId === targetMemberId);
@@ -527,6 +534,26 @@ export function computeMemberRankFromCounts(
           activeParticipants.reduce((sum, item) => sum + item.uniqueBooks, 0) / participantCount
         )
       : null;
+
+  const isTargetExcludedAdmin =
+    Boolean(options?.isAdminMember) || Boolean(excludedAdminIds?.has(targetMemberId));
+
+  if (isTargetExcludedAdmin) {
+    return {
+      readingRank: null,
+      participantCount,
+      topPercentage: null,
+      averageBooks,
+      isRanked: false,
+      rankLabel:
+        participantCount > 0
+          ? `사서·관리자 계정은 일반 이용자 독서 순위 산정 대상에서 제외됩니다 (일반 활동 회원 ${participantCount.toLocaleString()}명)`
+          : '사서·관리자 계정은 일반 이용자 독서 순위 산정 대상에서 제외됩니다',
+      comparisonPopulationType: 'active_all_members_in_period',
+      isDemoComparison: true,
+      tieRuleNote: '동점자 동일 순위(RANK) 기준 · 관리자(admin_members) 제외 활동 회원 대상 비교',
+    };
+  }
 
   if (!targetEntry || participantCount === 0) {
     return {
@@ -541,7 +568,7 @@ export function computeMemberRankFromCounts(
           : '해당 기간 활동 회원 데이터가 없습니다',
       comparisonPopulationType: 'active_all_members_in_period',
       isDemoComparison: true,
-      tieRuleNote: '동점자 동일 순위(RANK) 기준 · 활동 회원(1권 이상) 대상 비교',
+      tieRuleNote: '동점자 동일 순위(RANK) 기준 · 관리자(admin_members) 제외 활동 회원 대상 비교',
     };
   }
 
@@ -563,7 +590,7 @@ export function computeMemberRankFromCounts(
     rankLabel: `활동 회원 ${participantCount.toLocaleString()}명 중 ${readingRank}위 (상위 ${topPercentage}%)`,
     comparisonPopulationType: 'active_all_members_in_period',
     isDemoComparison: true,
-    tieRuleNote: '동점자 동일 순위(RANK) 기준 · 시연용 가상 회원 코호트 포함 비교',
+    tieRuleNote: '동점자 동일 순위(RANK) 기준 · 시연용 가상 회원 코호트 포함, 관리자 제외 비교',
   };
 }
 
@@ -823,6 +850,7 @@ interface MemberProfileRow extends RowDataPacket {
   member_id: number;
   nickname: string;
   age_group: string | null;
+  is_admin_member: number;
 }
 
 interface YearLoanRow extends RowDataPacket {
@@ -898,9 +926,13 @@ export async function getMemberWrappedSummary(
   const bounds = buildWrappedPeriodBounds(year, kstToday);
 
   const [memberRows] = await pool.query<MemberProfileRow[]>(
-    `SELECT member_id, nickname, age_group
-     FROM members
-     WHERE member_id = ?
+    `SELECT m.member_id,
+            m.nickname,
+            m.age_group,
+            CASE WHEN am.member_id IS NOT NULL THEN 1 ELSE 0 END AS is_admin_member
+     FROM members m
+     LEFT JOIN admin_members am ON am.member_id = m.member_id
+     WHERE m.member_id = ?
      LIMIT 1`,
     [memberId]
   );
@@ -972,6 +1004,9 @@ export async function getMemberWrappedSummary(
          FROM reading_logs
          WHERE reading_date >= ? AND reading_date <= ?
        ) t
+       WHERE NOT EXISTS (
+         SELECT 1 FROM admin_members am WHERE am.member_id = t.member_id
+       )
        GROUP BY t.member_id`,
       [bounds.periodStart, bounds.periodEnd, bounds.periodStart, bounds.periodEnd]
     ),
@@ -1083,12 +1118,14 @@ export async function getMemberWrappedSummary(
   const genres = computeGenreStats(books);
   const authors = computeAuthorStats(books);
 
+  const isAdminMember = Number(memberRow.is_admin_member ?? 0) === 1;
   const ranking = computeMemberRankFromCounts(
     memberId,
     cohortBookCountRows.map((r) => ({
       memberId: Number(r.member_id),
       uniqueBooks: Number(r.unique_books ?? 0),
-    }))
+    })),
+    { isAdminMember }
   );
 
   const ageGroupCohortAverages: WrappedCohortAgeAverage[] = cohortAgeRows

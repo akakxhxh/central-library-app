@@ -276,7 +276,7 @@ async function startServer() {
 
   // Real Member Authentication & Session Routes (TiDB Cloud reading_wrapped)
   app.post('/api/auth/register', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       verifyCsrfProtection(req);
       const ipKey = getClientIpKey(req);
@@ -310,7 +310,7 @@ async function startServer() {
   });
 
   app.post('/api/auth/login', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       verifyCsrfProtection(req);
       const body = assertPlainJsonBody(req);
@@ -363,7 +363,7 @@ async function startServer() {
   });
 
   app.post('/api/auth/logout', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       verifyCsrfProtection(req);
       await revokeSessionFromRequest(req);
@@ -375,7 +375,7 @@ async function startServer() {
   });
 
   app.get('/api/auth/me', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       const member = await authenticateSessionFromRequest(req);
       if (!member) {
@@ -398,7 +398,7 @@ async function startServer() {
   });
 
   app.get('/api/me/favorite-authors', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       const member = await requireAuthenticatedMember(req);
       assertNoMemberImpersonation(req, member.memberId);
@@ -413,7 +413,7 @@ async function startServer() {
   });
 
   app.put('/api/me/favorite-authors', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       verifyCsrfProtection(req);
       const member = await requireAuthenticatedMember(req);
@@ -429,7 +429,7 @@ async function startServer() {
   });
 
   app.post('/api/me/onboarding/complete', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       verifyCsrfProtection(req);
       const member = await requireAuthenticatedMember(req);
@@ -774,12 +774,10 @@ async function startServer() {
   });
 
   app.get('/api/libraries/:libraryId', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
     try {
       const viewer = await authenticateSessionFromRequest(req);
-      if (viewer) {
-        res.setHeader('Cache-Control', 'private, no-store');
-      }
+      res.setHeader('Cache-Control', viewer ? 'private, no-store' : 'no-store');
       const detail = await getLibraryDetail(req.params.libraryId, viewer?.memberId ?? null, {
         page: readNumberParam(req.query.page),
         limit: readNumberParam(req.query.limit),
@@ -1533,6 +1531,18 @@ async function startServer() {
     }
   });
 
+  // Explicit 404 JSON for unmatched /api and /api/* routes (never fall through to SPA HTML)
+  app.use('/api', (_req, res) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(404).json({
+      error: {
+        category: '조회 결과 없음',
+        code: 'API_ENDPOINT_NOT_FOUND',
+        message: '요청하신 API 경로를 찾을 수 없습니다.',
+      },
+    });
+  });
+
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1542,8 +1552,20 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    const staticAssetExtensionPattern =
+      /\.(?:js|mjs|cjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|otf|json|xml|txt|webmanifest|pdf)$/i;
     app.use(express.static(distDir));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (
+        req.path === '/api' ||
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/assets/') ||
+        req.path.startsWith('/src/') ||
+        staticAssetExtensionPattern.test(req.path)
+      ) {
+        res.status(404).type('text/plain').send('Not Found');
+        return;
+      }
       const indexPath = path.join(distDir, 'index.html');
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);

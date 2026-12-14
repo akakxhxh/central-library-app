@@ -1,7 +1,7 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { getDbPool } from './db.ts';
 import {
-  BookJoinedRow,
+  type BookJoinedRow,
   clampPositiveInt,
   hydrateBooksWithAuthors,
   normalizeIsbnInput,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronLeft,
@@ -42,12 +42,21 @@ interface ExploreAndSearchPageProps {
   initialTab?: ExploreTab;
   initialScope?: 'all' | 'title' | 'author' | 'isbn';
   initialOpenDetailed?: boolean;
+  initialTitleFilter?: string;
+  initialAuthorFilter?: string;
+  initialPublisherFilter?: string;
+  initialIsbnFilter?: string;
+  initialSort?: BookSortOption;
+  initialAuthorSort?: AuthorSortOption;
+  initialPage?: number;
+  initialAuthorPage?: number;
   query: string;
   currentUser: MemberProfile | null;
   books: Book[];
   authors: Author[];
   libraries: LibraryCollection[];
   onNavigate: (route: AppRoute) => void;
+  onSyncSearchUrl?: (route: AppRoute) => void;
   onQuickAddLibrary: (book: Book) => void;
 }
 
@@ -67,59 +76,95 @@ function buildPageRange(current: number, total: number): (number | 'ellipsis')[]
   return pages;
 }
 
+function resolveInitialTab(
+  mode: 'explore' | 'search',
+  initialScope: 'all' | 'title' | 'author' | 'isbn',
+  initialTab?: ExploreTab
+): ExploreTab {
+  if (initialTab) return initialTab;
+  if (mode === 'search' && initialScope === 'isbn') return 'isbn';
+  return 'all';
+}
+
 export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
   mode,
   initialKdc,
-  initialTab = 'all',
+  initialTab,
   initialScope = 'all',
   initialOpenDetailed = false,
+  initialTitleFilter,
+  initialAuthorFilter,
+  initialPublisherFilter,
+  initialIsbnFilter,
+  initialSort,
+  initialAuthorSort,
+  initialPage,
+  initialAuthorPage,
   query,
   onNavigate,
+  onSyncSearchUrl,
   onQuickAddLibrary,
 }) => {
+  const resolvedStartTab = resolveInitialTab(mode, initialScope, initialTab);
+  const startTitleFilter =
+    initialTitleFilter !== undefined
+      ? initialTitleFilter
+      : mode === 'search' && initialScope === 'title'
+        ? query
+        : '';
+  const startAuthorFilter =
+    initialAuthorFilter !== undefined
+      ? initialAuthorFilter
+      : mode === 'search' && initialScope === 'author'
+        ? query
+        : '';
+  const startPublisherFilter = initialPublisherFilter ?? '';
+  const startIsbnInput =
+    initialIsbnFilter !== undefined
+      ? initialIsbnFilter
+      : mode === 'search' && initialScope === 'isbn'
+        ? query
+        : '';
+  const startGeneralQuery = mode === 'search' && initialScope !== 'all' ? '' : query;
+
   const [kdcCategories, setKdcCategories] = useState<KdcCategory[]>(KDC_CATEGORIES);
   const [selectedKdc, setSelectedKdc] = useState<KdcCode | undefined>(initialKdc);
-  const [activeTab, setActiveTab] = useState<ExploreTab>(
-    mode === 'search' && initialScope === 'isbn' ? 'isbn' : initialTab
+  const [activeTab, setActiveTab] = useState<ExploreTab>(resolvedStartTab);
+  const [sortBy, setSortBy] = useState<BookSortOption>(
+    () => initialSort ?? (resolvedStartTab === 'new' ? 'pub_year' : 'loans')
   );
-  const [sortBy, setSortBy] = useState<BookSortOption>(() =>
-    initialTab === 'new' ? 'pub_year' : 'loans'
+  const [authorSortBy, setAuthorSortBy] = useState<AuthorSortOption>(
+    () => initialAuthorSort ?? 'loans'
   );
-  const [authorSortBy, setAuthorSortBy] = useState<AuthorSortOption>('loans');
 
   // Combined search filter inputs
   const [showCombinedFilters, setShowCombinedFilters] = useState(
     Boolean(
       initialOpenDetailed ||
+        startTitleFilter.trim() ||
+        startAuthorFilter.trim() ||
+        startPublisherFilter.trim() ||
+        startIsbnInput.trim() ||
         (mode === 'search' && (initialScope === 'title' || initialScope === 'author'))
     )
   );
-  const [titleFilter, setTitleFilter] = useState(
-    mode === 'search' && initialScope === 'title' ? query : ''
-  );
-  const [authorFilter, setAuthorFilter] = useState(
-    mode === 'search' && initialScope === 'author' ? query : ''
-  );
-  const [publisherFilter, setPublisherFilter] = useState('');
-  const [isbnInput, setIsbnInput] = useState(
-    mode === 'search' && initialScope === 'isbn' ? query : ''
-  );
+  const [titleFilter, setTitleFilter] = useState(startTitleFilter);
+  const [authorFilter, setAuthorFilter] = useState(startAuthorFilter);
+  const [publisherFilter, setPublisherFilter] = useState(startPublisherFilter);
+  const [isbnInput, setIsbnInput] = useState(startIsbnInput);
 
-  const generalQueryInput = mode === 'search' && initialScope !== 'all' ? '' : query;
-  const [debouncedQuery, setDebouncedQuery] = useState(generalQueryInput);
-  const [debouncedTitle, setDebouncedTitle] = useState(
-    mode === 'search' && initialScope === 'title' ? query : ''
-  );
-  const [debouncedAuthor, setDebouncedAuthor] = useState(
-    mode === 'search' && initialScope === 'author' ? query : ''
-  );
-  const [debouncedPublisher, setDebouncedPublisher] = useState('');
-  const [debouncedIsbn, setDebouncedIsbn] = useState(
-    mode === 'search' && initialScope === 'isbn' ? query : ''
-  );
+  const [debouncedQuery, setDebouncedQuery] = useState(startGeneralQuery);
+  const [debouncedTitle, setDebouncedTitle] = useState(startTitleFilter);
+  const [debouncedAuthor, setDebouncedAuthor] = useState(startAuthorFilter);
+  const [debouncedPublisher, setDebouncedPublisher] = useState(startPublisherFilter);
+  const [debouncedIsbn, setDebouncedIsbn] = useState(startIsbnInput);
 
-  const [page, setPage] = useState(1);
-  const [authorPage, setAuthorPage] = useState(1);
+  const [page, setPage] = useState(() =>
+    initialPage && initialPage > 0 ? initialPage : 1
+  );
+  const [authorPage, setAuthorPage] = useState(() =>
+    initialAuthorPage && initialAuthorPage > 0 ? initialAuthorPage : 1
+  );
 
   const [booksResult, setBooksResult] = useState<{
     items: Book[];
@@ -138,66 +183,259 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
   const [authorsError, setAuthorsError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  useEffect(() => {
-    setSelectedKdc(initialKdc);
-    setPage(1);
-  }, [initialKdc]);
+  const onSyncSearchUrlRef = useRef(onSyncSearchUrl);
+  onSyncSearchUrlRef.current = onSyncSearchUrl;
+
+  const prevPropSnapshotRef = useRef({
+    mode,
+    initialKdc,
+    initialTab,
+    initialScope,
+    initialOpenDetailed,
+    initialTitleFilter,
+    initialAuthorFilter,
+    initialPublisherFilter,
+    initialIsbnFilter,
+    initialSort,
+    initialAuthorSort,
+    initialPage,
+    initialAuthorPage,
+    query,
+  });
+
+  const prevDebouncedSourceRef = useRef({
+    generalQuery: startGeneralQuery,
+    titleFilter: startTitleFilter,
+    authorFilter: startAuthorFilter,
+    publisherFilter: startPublisherFilter,
+    isbnInput: startIsbnInput,
+  });
 
   useEffect(() => {
-    setActiveTab(mode === 'search' && initialScope === 'isbn' ? 'isbn' : initialTab);
-    setPage(1);
-    setAuthorPage(1);
-    if (initialTab === 'new') {
-      setSortBy('pub_year');
-    } else if (initialTab === 'popular') {
-      setSortBy('loans');
+    const prev = prevPropSnapshotRef.current;
+    const nextSnapshot = {
+      mode,
+      initialKdc,
+      initialTab,
+      initialScope,
+      initialOpenDetailed,
+      initialTitleFilter,
+      initialAuthorFilter,
+      initialPublisherFilter,
+      initialIsbnFilter,
+      initialSort,
+      initialAuthorSort,
+      initialPage,
+      initialAuthorPage,
+      query,
+    };
+
+    if (
+      prev.mode === nextSnapshot.mode &&
+      prev.initialKdc === nextSnapshot.initialKdc &&
+      prev.initialTab === nextSnapshot.initialTab &&
+      prev.initialScope === nextSnapshot.initialScope &&
+      prev.initialOpenDetailed === nextSnapshot.initialOpenDetailed &&
+      prev.initialTitleFilter === nextSnapshot.initialTitleFilter &&
+      prev.initialAuthorFilter === nextSnapshot.initialAuthorFilter &&
+      prev.initialPublisherFilter === nextSnapshot.initialPublisherFilter &&
+      prev.initialIsbnFilter === nextSnapshot.initialIsbnFilter &&
+      prev.initialSort === nextSnapshot.initialSort &&
+      prev.initialAuthorSort === nextSnapshot.initialAuthorSort &&
+      prev.initialPage === nextSnapshot.initialPage &&
+      prev.initialAuthorPage === nextSnapshot.initialAuthorPage &&
+      prev.query === nextSnapshot.query
+    ) {
+      return;
     }
-  }, [initialTab, mode, initialScope]);
+    prevPropSnapshotRef.current = nextSnapshot;
 
-  useEffect(() => {
-    if (initialOpenDetailed) {
-      setShowCombinedFilters(true);
+    const kdcChanged = prev.initialKdc !== initialKdc;
+    const tabOrModeChanged =
+      prev.initialTab !== initialTab ||
+      prev.mode !== mode ||
+      prev.initialScope !== initialScope;
+
+    if (kdcChanged) {
+      setSelectedKdc(initialKdc);
+      setPage(initialPage && initialPage > 0 ? initialPage : 1);
     }
-  }, [initialOpenDetailed]);
 
-  useEffect(() => {
-    if (mode !== 'search') return;
-    if (initialScope === 'title') {
-      setShowCombinedFilters(true);
-      setTitleFilter(query);
-      setAuthorFilter('');
-      setIsbnInput('');
-      setDebouncedTitle(query);
-      setDebouncedAuthor('');
-      setDebouncedIsbn('');
-      setDebouncedQuery('');
-    } else if (initialScope === 'author') {
-      setShowCombinedFilters(true);
-      setAuthorFilter(query);
-      setTitleFilter('');
-      setIsbnInput('');
-      setDebouncedAuthor(query);
-      setDebouncedTitle('');
-      setDebouncedIsbn('');
-      setDebouncedQuery('');
-    } else if (initialScope === 'isbn') {
-      setActiveTab('isbn');
-      setIsbnInput(query);
-      setTitleFilter('');
-      setAuthorFilter('');
-      setDebouncedIsbn(query);
-      setDebouncedTitle('');
-      setDebouncedAuthor('');
-      setDebouncedQuery('');
+    if (tabOrModeChanged) {
+      const nextTab = resolveInitialTab(mode, initialScope, initialTab);
+      setActiveTab(nextTab);
+      setPage(initialPage && initialPage > 0 ? initialPage : 1);
+      setAuthorPage(initialAuthorPage && initialAuthorPage > 0 ? initialAuthorPage : 1);
+      if (initialSort) {
+        setSortBy(initialSort);
+      } else if (nextTab === 'new') {
+        setSortBy('pub_year');
+      } else if (nextTab === 'popular') {
+        setSortBy('loans');
+      }
+      if (initialAuthorSort) {
+        setAuthorSortBy(initialAuthorSort);
+      }
     } else {
-      setDebouncedQuery(query);
+      if (prev.initialSort !== initialSort && initialSort) {
+        setSortBy(initialSort);
+      }
+      if (prev.initialAuthorSort !== initialAuthorSort && initialAuthorSort) {
+        setAuthorSortBy(initialAuthorSort);
+      }
+      if (prev.initialPage !== initialPage && initialPage && initialPage > 0) {
+        setPage(initialPage);
+      }
+      if (
+        prev.initialAuthorPage !== initialAuthorPage &&
+        initialAuthorPage &&
+        initialAuthorPage > 0
+      ) {
+        setAuthorPage(initialAuthorPage);
+      }
     }
-  }, [mode, initialScope, query]);
 
-  // Debounce text inputs so typing in header or filter inputs doesn't fire unnecessary SQL queries
+    if (prev.initialOpenDetailed !== initialOpenDetailed && initialOpenDetailed) {
+      setShowCombinedFilters(true);
+    }
+
+    if (
+      prev.initialTitleFilter !== initialTitleFilter ||
+      (mode === 'search' &&
+        initialScope === 'title' &&
+        (prev.query !== query || prev.initialScope !== initialScope || prev.mode !== mode)) ||
+      (prev.initialScope === 'title' && initialScope !== 'title' && initialTitleFilter === undefined)
+    ) {
+      const nextTitle =
+        initialTitleFilter !== undefined
+          ? initialTitleFilter
+          : mode === 'search' && initialScope === 'title'
+            ? query
+            : '';
+      setTitleFilter(nextTitle);
+      setDebouncedTitle(nextTitle);
+      if (mode === 'search' && initialScope === 'title') {
+        setShowCombinedFilters(true);
+        setAuthorFilter('');
+        setIsbnInput('');
+        setDebouncedAuthor('');
+        setDebouncedIsbn('');
+        setDebouncedQuery('');
+      }
+      prevDebouncedSourceRef.current.titleFilter = nextTitle;
+    }
+
+    if (
+      prev.initialAuthorFilter !== initialAuthorFilter ||
+      (mode === 'search' &&
+        initialScope === 'author' &&
+        (prev.query !== query || prev.initialScope !== initialScope || prev.mode !== mode)) ||
+      (prev.initialScope === 'author' &&
+        initialScope !== 'author' &&
+        initialAuthorFilter === undefined)
+    ) {
+      const nextAuthor =
+        initialAuthorFilter !== undefined
+          ? initialAuthorFilter
+          : mode === 'search' && initialScope === 'author'
+            ? query
+            : '';
+      setAuthorFilter(nextAuthor);
+      setDebouncedAuthor(nextAuthor);
+      if (mode === 'search' && initialScope === 'author') {
+        setShowCombinedFilters(true);
+        setTitleFilter('');
+        setIsbnInput('');
+        setDebouncedTitle('');
+        setDebouncedIsbn('');
+        setDebouncedQuery('');
+      }
+      prevDebouncedSourceRef.current.authorFilter = nextAuthor;
+    }
+
+    if (prev.initialPublisherFilter !== initialPublisherFilter) {
+      const nextPublisher = initialPublisherFilter ?? '';
+      setPublisherFilter(nextPublisher);
+      setDebouncedPublisher(nextPublisher);
+      prevDebouncedSourceRef.current.publisherFilter = nextPublisher;
+    }
+
+    if (
+      prev.initialIsbnFilter !== initialIsbnFilter ||
+      (mode === 'search' &&
+        initialScope === 'isbn' &&
+        (prev.query !== query || prev.initialScope !== initialScope || prev.mode !== mode)) ||
+      (prev.initialScope === 'isbn' && initialScope !== 'isbn' && initialIsbnFilter === undefined)
+    ) {
+      const nextIsbn =
+        initialIsbnFilter !== undefined
+          ? initialIsbnFilter
+          : mode === 'search' && initialScope === 'isbn'
+            ? query
+            : '';
+      setIsbnInput(nextIsbn);
+      setDebouncedIsbn(nextIsbn);
+      if (mode === 'search' && initialScope === 'isbn') {
+        setActiveTab('isbn');
+        setTitleFilter('');
+        setAuthorFilter('');
+        setDebouncedTitle('');
+        setDebouncedAuthor('');
+        setDebouncedQuery('');
+      }
+      prevDebouncedSourceRef.current.isbnInput = nextIsbn;
+    }
+
+    if (
+      (mode === 'explore' || (mode === 'search' && initialScope === 'all')) &&
+      (prev.query !== query || prev.initialScope !== initialScope || prev.mode !== mode)
+    ) {
+      setDebouncedQuery(query);
+      prevDebouncedSourceRef.current.generalQuery = query;
+      if (!kdcChanged && !tabOrModeChanged) {
+        setPage(initialPage && initialPage > 0 ? initialPage : 1);
+        setAuthorPage(initialAuthorPage && initialAuthorPage > 0 ? initialAuthorPage : 1);
+      }
+    }
+  }, [
+    mode,
+    initialKdc,
+    initialTab,
+    initialScope,
+    initialOpenDetailed,
+    initialTitleFilter,
+    initialAuthorFilter,
+    initialPublisherFilter,
+    initialIsbnFilter,
+    initialSort,
+    initialAuthorSort,
+    initialPage,
+    initialAuthorPage,
+    query,
+  ]);
+
+  // Debounce user text inputs without resetting initial URL page on first mount
   useEffect(() => {
+    const generalQuery = mode === 'search' && initialScope !== 'all' ? '' : query;
+    const prev = prevDebouncedSourceRef.current;
+    const changed =
+      prev.generalQuery !== generalQuery ||
+      prev.titleFilter !== titleFilter ||
+      prev.authorFilter !== authorFilter ||
+      prev.publisherFilter !== publisherFilter ||
+      prev.isbnInput !== isbnInput;
+
+    if (!changed) return;
+
     const timer = setTimeout(() => {
-      setDebouncedQuery(mode === 'search' && initialScope !== 'all' ? '' : query);
+      prevDebouncedSourceRef.current = {
+        generalQuery,
+        titleFilter,
+        authorFilter,
+        publisherFilter,
+        isbnInput,
+      };
+      setDebouncedQuery(generalQuery);
       setDebouncedTitle(titleFilter);
       setDebouncedAuthor(authorFilter);
       setDebouncedPublisher(publisherFilter);
@@ -207,6 +445,88 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
     }, 280);
     return () => clearTimeout(timer);
   }, [mode, initialScope, query, titleFilter, authorFilter, publisherFilter, isbnInput]);
+
+  // Keep browser URL synchronized with settled search/filter/sort/page state via replaceState
+  const didInitUrlSyncRef = useRef(false);
+  const isPropTransition =
+    prevPropSnapshotRef.current.mode !== mode ||
+    prevPropSnapshotRef.current.initialKdc !== initialKdc ||
+    prevPropSnapshotRef.current.initialTab !== initialTab ||
+    prevPropSnapshotRef.current.initialScope !== initialScope ||
+    prevPropSnapshotRef.current.initialPage !== initialPage ||
+    prevPropSnapshotRef.current.initialAuthorPage !== initialAuthorPage ||
+    prevPropSnapshotRef.current.query !== query;
+
+  useEffect(() => {
+    if (!didInitUrlSyncRef.current) {
+      didInitUrlSyncRef.current = true;
+      return;
+    }
+    if (isPropTransition) {
+      return;
+    }
+    const syncFn = onSyncSearchUrlRef.current;
+    if (!syncFn) return;
+
+    if (mode === 'search') {
+      const nextQuery =
+        initialScope === 'title'
+          ? debouncedTitle
+          : initialScope === 'author'
+            ? debouncedAuthor
+            : initialScope === 'isbn'
+              ? debouncedIsbn
+              : debouncedQuery;
+      syncFn({
+        name: 'search',
+        query: nextQuery,
+        scope: initialScope,
+        tab: activeTab,
+        kdc: selectedKdc,
+        openDetailed: showCombinedFilters || undefined,
+        title: initialScope === 'title' ? undefined : debouncedTitle || undefined,
+        author: initialScope === 'author' ? undefined : debouncedAuthor || undefined,
+        publisher: debouncedPublisher || undefined,
+        isbn: initialScope === 'isbn' ? undefined : debouncedIsbn || undefined,
+        sort: sortBy,
+        authorSort: authorSortBy,
+        page,
+        authorPage,
+      });
+    } else {
+      syncFn({
+        name: 'explore',
+        query: debouncedQuery.trim() ? debouncedQuery : undefined,
+        tab: activeTab,
+        kdc: selectedKdc,
+        openDetailed: showCombinedFilters || undefined,
+        title: debouncedTitle || undefined,
+        author: debouncedAuthor || undefined,
+        publisher: debouncedPublisher || undefined,
+        isbn: debouncedIsbn || undefined,
+        sort: sortBy,
+        authorSort: authorSortBy,
+        page,
+        authorPage,
+      });
+    }
+  }, [
+    isPropTransition,
+    mode,
+    initialScope,
+    activeTab,
+    selectedKdc,
+    showCombinedFilters,
+    debouncedQuery,
+    debouncedTitle,
+    debouncedAuthor,
+    debouncedPublisher,
+    debouncedIsbn,
+    sortBy,
+    authorSortBy,
+    page,
+    authorPage,
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -362,6 +682,16 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
 
   const bookPageButtons = buildPageRange(page, booksResult.totalPages);
   const authorPageButtons = buildPageRange(authorPage, authorsResult.totalPages);
+  const displaySearchHeadingQuery =
+    mode === 'search'
+      ? initialScope === 'title'
+        ? titleFilter
+        : initialScope === 'author'
+          ? authorFilter
+          : initialScope === 'isbn'
+            ? isbnInput
+            : query
+      : query;
 
   return (
     <div className="space-y-8 pb-10">
@@ -372,8 +702,8 @@ export const ExploreAndSearchPage: React.FC<ExploreAndSearchPageProps> = ({
             COLLECTIONS &amp; CATALOG SEARCH
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#183B60] dark:text-[#F5F5F5]">
-            {mode === 'search' && query.trim()
-              ? `‘${query}’ 소장자료 통합검색 결과`
+            {mode === 'search' && displaySearchHeadingQuery.trim()
+              ? `‘${displaySearchHeadingQuery}’ 소장자료 통합검색 결과`
               : selectedKdc
                 ? `${selectedKdc} ${kdcCategories.find((c) => c.code === selectedKdc)?.name ?? ''} 소장자료`
                 : '자료검색 및 소장자료 탐색'}

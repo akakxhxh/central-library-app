@@ -714,8 +714,37 @@ export type MyLibraryTab =
 export type AppRoute =
   | { name: 'home' }
   | { name: 'about'; section?: AboutSection }
-  | { name: 'explore'; kdc?: KdcCode; tab?: ExploreTab; openDetailed?: boolean }
-  | { name: 'search'; query: string; scope?: 'all' | 'title' | 'author' | 'isbn' }
+  | {
+      name: 'explore';
+      kdc?: KdcCode;
+      tab?: ExploreTab;
+      openDetailed?: boolean;
+      query?: string;
+      title?: string;
+      author?: string;
+      publisher?: string;
+      isbn?: string;
+      sort?: 'loans' | 'pub_year' | 'title' | 'copies';
+      authorSort?: 'loans' | 'books' | 'name';
+      page?: number;
+      authorPage?: number;
+    }
+  | {
+      name: 'search';
+      query: string;
+      scope?: 'all' | 'title' | 'author' | 'isbn';
+      kdc?: KdcCode;
+      tab?: ExploreTab;
+      openDetailed?: boolean;
+      title?: string;
+      author?: string;
+      publisher?: string;
+      isbn?: string;
+      sort?: 'loans' | 'pub_year' | 'title' | 'copies';
+      authorSort?: 'loans' | 'books' | 'name';
+      page?: number;
+      authorPage?: number;
+    }
   | { name: 'curation'; tab?: CurationTab; curationId?: number }
   | { name: 'services'; section?: ServiceSection }
   | { name: 'programs'; category?: ProgramCategory | 'all'; programId?: number; view?: 'list' | 'calendar' }

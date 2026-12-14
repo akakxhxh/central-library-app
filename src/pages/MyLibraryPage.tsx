@@ -1120,7 +1120,13 @@ export const MyLibraryPage: React.FC<MyLibraryPageProps> = ({
                 <div key={book.bookId} className="space-y-1.5">
                   <BookCard
                     book={book}
-                    onSelect={(id) => onNavigate({ name: 'book', bookId: id })}
+                    onSelect={(id, isbn) =>
+                      onNavigate({
+                        name: 'book',
+                        bookId: id,
+                        isbn: book.isRealData ? isbn : undefined,
+                      })
+                    }
                     onQuickAddLibrary={onQuickAddLibrary}
                   />
                   <button

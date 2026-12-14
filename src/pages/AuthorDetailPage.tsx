@@ -70,6 +70,8 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   } | null>(null);
   const [relatedCommunities, setRelatedCommunities] = useState<Community[]>([]);
 
+  const hasValidAuthorId = Number.isInteger(authorId) && authorId > 0;
+
   useEffect(() => {
     setPage(1);
     setResolvedProfileImage(null);
@@ -78,6 +80,15 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
   }, [authorId]);
 
   useEffect(() => {
+    if (!hasValidAuthorId) {
+      setLoading(false);
+      setError('요청하신 작가 ID가 올바르지 않습니다.');
+      setAuthor(null);
+      setAuthorBooks([]);
+      setRedirectMeta(null);
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -110,9 +121,10 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
       });
 
     return () => controller.abort();
-  }, [authorId, page, reloadNonce]);
+  }, [authorId, hasValidAuthorId, page, reloadNonce]);
 
   useEffect(() => {
+    if (!hasValidAuthorId) return;
     const canonicalId = author?.canonicalAuthorId ?? author?.authorId ?? authorId;
     const primaryKdc = author?.primaryKdc ?? fallbackAuthor?.primaryKdc ?? null;
     if (!canonicalId) return;
@@ -150,7 +162,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
     });
 
     return () => controller.abort();
-  }, [author?.authorId, author?.canonicalAuthorId, author?.primaryKdc, authorId, currentUser?.memberId]);
+  }, [author?.authorId, author?.canonicalAuthorId, author?.primaryKdc, authorId, hasValidAuthorId, currentUser?.memberId]);
 
   if (loading) {
     return <DetailPageSkeleton />;
@@ -171,7 +183,7 @@ export const AuthorDetailPage: React.FC<AuthorDetailPageProps> = ({
         </button>
         <CatalogErrorState
           message={error || '요청하신 작가 정보를 찾을 수 없습니다.'}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={hasValidAuthorId ? () => setReloadNonce((n) => n + 1) : undefined}
         />
       </div>
     );

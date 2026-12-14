@@ -16,6 +16,7 @@ import {
   fetchMyReadingLogsApi,
   fetchSavedLibrariesApi,
   getFriendlyApiErrorMessage,
+  isbnToNumericId,
   loginAuthMemberApi,
   logoutAuthMemberApi,
   mergePaginatedItemsByKey,
@@ -29,7 +30,9 @@ import {
   Author,
   Book,
   BookReservation,
+  ExploreTab,
   HopeBookRequest,
+  KdcCode,
   LibraryCollection,
   LoanRecord,
   MemberProfile,
@@ -102,6 +105,90 @@ const VALID_COMMUNITY_TABS = new Set<CommunityRouteTab>([
   'recommended',
 ]);
 
+type LegalDocType = 'privacy' | 'terms' | 'email-policy' | 'regulations' | 'accessibility';
+type SearchScopeType = 'all' | 'title' | 'author' | 'isbn';
+type BookSortType = 'loans' | 'pub_year' | 'title' | 'copies';
+type AuthorSortType = 'loans' | 'books' | 'name';
+
+const VALID_LEGAL_DOCS = new Set<LegalDocType>([
+  'privacy',
+  'terms',
+  'email-policy',
+  'regulations',
+  'accessibility',
+]);
+
+const VALID_SEARCH_SCOPES = new Set<SearchScopeType>(['all', 'title', 'author', 'isbn']);
+
+const VALID_EXPLORE_TABS = new Set<ExploreTab>([
+  'all',
+  'new',
+  'popular',
+  'kdc',
+  'authors',
+  'isbn',
+  'ebooks',
+  'academic',
+]);
+
+const VALID_KDC_CODES = new Set<KdcCode>([
+  '000',
+  '100',
+  '200',
+  '300',
+  '400',
+  '500',
+  '600',
+  '700',
+  '800',
+  '900',
+]);
+
+const VALID_BOOK_SORTS = new Set<BookSortType>(['loans', 'pub_year', 'title', 'copies']);
+const VALID_AUTHOR_SORTS = new Set<AuthorSortType>(['loans', 'books', 'name']);
+
+function appendExploreSearchQueryParams(
+  params: URLSearchParams,
+  route: Extract<AppRoute, { name: 'explore' | 'search' }>
+) {
+  const defaultTab: ExploreTab =
+    route.name === 'search' && route.scope === 'isbn' ? 'isbn' : 'all';
+  if (route.tab && route.tab !== defaultTab) {
+    params.set('etab', route.tab);
+  }
+  if (route.kdc) {
+    params.set('kdc', route.kdc);
+  }
+  if (route.openDetailed) {
+    params.set('detailed', '1');
+  }
+  if (route.title?.trim()) {
+    params.set('title', route.title.trim());
+  }
+  if (route.author?.trim()) {
+    params.set('author', route.author.trim());
+  }
+  if (route.publisher?.trim()) {
+    params.set('publisher', route.publisher.trim());
+  }
+  if (route.isbn?.trim()) {
+    params.set('isbn', route.isbn.trim());
+  }
+  const defaultSort: BookSortType = route.tab === 'new' ? 'pub_year' : 'loans';
+  if (route.sort && route.sort !== defaultSort) {
+    params.set('sort', route.sort);
+  }
+  if (route.authorSort && route.authorSort !== 'loans') {
+    params.set('asort', route.authorSort);
+  }
+  if (route.page && route.page > 1) {
+    params.set('p', String(route.page));
+  }
+  if (route.authorPage && route.authorPage > 1) {
+    params.set('ap', String(route.authorPage));
+  }
+}
+
 function buildUrlForRoute(targetRoute: AppRoute): string {
   if (targetRoute.name === 'library') {
     return `/?libraryId=${encodeURIComponent(targetRoute.libraryId)}`;
@@ -169,13 +256,86 @@ function buildUrlForRoute(targetRoute: AppRoute): string {
   }
   if (targetRoute.name === 'explore') {
     const params = new URLSearchParams({ page: 'explore' });
-    if (targetRoute.tab) params.set('etab', targetRoute.tab);
-    if (targetRoute.kdc) params.set('kdc', targetRoute.kdc);
+    if (targetRoute.query) params.set('q', targetRoute.query);
+    appendExploreSearchQueryParams(params, targetRoute);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'search') {
+    const params = new URLSearchParams({ page: 'search' });
+    if (targetRoute.query) params.set('q', targetRoute.query);
+    if (targetRoute.scope && targetRoute.scope !== 'all') {
+      params.set('scope', targetRoute.scope);
+    }
+    appendExploreSearchQueryParams(params, targetRoute);
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'book') {
+    const params = new URLSearchParams({ page: 'book' });
+    if (targetRoute.isbn?.trim()) {
+      params.set('isbn', targetRoute.isbn.trim());
+    } else if (Number.isInteger(targetRoute.bookId) && targetRoute.bookId > 0) {
+      params.set('bookId', String(targetRoute.bookId));
+    }
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'author') {
+    const params = new URLSearchParams({
+      page: 'author',
+      authorId: String(targetRoute.authorId),
+    });
+    return `/?${params.toString()}`;
+  }
+  if (targetRoute.name === 'legal') {
+    const params = new URLSearchParams({
+      page: 'legal',
+      section: targetRoute.doc,
+    });
     return `/?${params.toString()}`;
   }
   if (targetRoute.name === 'admin') return '/?page=admin';
   if (targetRoute.name === 'sitemap') return '/?page=sitemap';
   return '/';
+}
+
+function parsePositiveIntParam(raw: string | null): number | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!/^[1-9]\d{0,5}$/.test(trimmed)) return undefined;
+  const num = Number(trimmed);
+  return Number.isInteger(num) && num > 0 ? num : undefined;
+}
+
+function parseExploreSearchCommonParams(params: URLSearchParams) {
+  const rawTab = params.get('etab')?.trim() as ExploreTab | undefined;
+  const tab = rawTab && VALID_EXPLORE_TABS.has(rawTab) ? rawTab : undefined;
+  const rawKdc = params.get('kdc')?.trim() as KdcCode | undefined;
+  const kdc = rawKdc && VALID_KDC_CODES.has(rawKdc) ? rawKdc : undefined;
+  const rawSort = params.get('sort')?.trim() as BookSortType | undefined;
+  const sort = rawSort && VALID_BOOK_SORTS.has(rawSort) ? rawSort : undefined;
+  const rawAuthorSort = params.get('asort')?.trim() as AuthorSortType | undefined;
+  const authorSort =
+    rawAuthorSort && VALID_AUTHOR_SORTS.has(rawAuthorSort) ? rawAuthorSort : undefined;
+  const page = parsePositiveIntParam(params.get('p'));
+  const authorPage = parsePositiveIntParam(params.get('ap'));
+  const title = params.get('title') ?? undefined;
+  const author = params.get('author') ?? undefined;
+  const publisher = params.get('publisher') ?? undefined;
+  const isbn = params.get('isbn') ?? undefined;
+  const openDetailed = params.get('detailed') === '1' ? true : undefined;
+
+  return {
+    tab,
+    kdc,
+    sort,
+    authorSort,
+    page,
+    authorPage,
+    title,
+    author,
+    publisher,
+    isbn,
+    openDetailed,
+  };
 }
 
 function parseInitialRouteFromLocation(): AppRoute {
@@ -250,13 +410,60 @@ function parseInitialRouteFromLocation(): AppRoute {
       return { name: 'programs', view: view === 'calendar' ? 'calendar' : view === 'list' ? 'list' : undefined };
     }
     if (page === 'explore') {
-      const etab = params.get('etab')?.trim();
-      const kdc = params.get('kdc')?.trim();
+      const common = parseExploreSearchCommonParams(params);
+      const query = params.get('q') ?? undefined;
       return {
         name: 'explore',
-        tab: (etab || undefined) as Extract<AppRoute, { name: 'explore' }>['tab'],
-        kdc: (kdc || undefined) as Extract<AppRoute, { name: 'explore' }>['kdc'],
+        ...common,
+        query,
       };
+    }
+    if (page === 'search') {
+      const common = parseExploreSearchCommonParams(params);
+      const rawScope = params.get('scope')?.trim() as SearchScopeType | undefined;
+      const scope = rawScope && VALID_SEARCH_SCOPES.has(rawScope) ? rawScope : 'all';
+      const query = params.get('q') ?? '';
+      return {
+        name: 'search',
+        query,
+        scope,
+        ...common,
+      };
+    }
+    if (page === 'book') {
+      const isbn = params.get('isbn')?.trim();
+      if (isbn) {
+        return {
+          name: 'book',
+          bookId: isbnToNumericId(isbn),
+          isbn,
+        };
+      }
+      const bookIdStr = params.get('bookId')?.trim();
+      if (bookIdStr && /^[1-9]\d{0,15}$/.test(bookIdStr)) {
+        return {
+          name: 'book',
+          bookId: Number(bookIdStr),
+        };
+      }
+      return { name: 'book', bookId: 0 };
+    }
+    if (page === 'author') {
+      const authorIdStr = params.get('authorId')?.trim();
+      if (authorIdStr && /^[1-9]\d{0,15}$/.test(authorIdStr)) {
+        return {
+          name: 'author',
+          authorId: Number(authorIdStr),
+        };
+      }
+      return { name: 'author', authorId: 0 };
+    }
+    if (page === 'legal') {
+      const rawDoc = (params.get('section')?.trim() || params.get('doc')?.trim()) as
+        | LegalDocType
+        | undefined;
+      const doc = rawDoc && VALID_LEGAL_DOCS.has(rawDoc) ? rawDoc : 'privacy';
+      return { name: 'legal', doc };
     }
     if (page === 'admin') return { name: 'admin' };
     if (page === 'sitemap') return { name: 'sitemap' };
@@ -270,7 +477,16 @@ export default function App() {
   const mainScrollRef = useRef<HTMLDivElement>(null);
 
   const [route, setRoute] = useState<AppRoute>(() => parseInitialRouteFromLocation());
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    const initial = parseInitialRouteFromLocation();
+    if (initial.name === 'search') {
+      return !initial.scope || initial.scope === 'all' ? initial.query : '';
+    }
+    if (initial.name === 'explore') {
+      return initial.query ?? '';
+    }
+    return '';
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
@@ -548,24 +764,57 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
-      setRoute(parseInitialRouteFromLocation());
+      const parsed = parseInitialRouteFromLocation();
+      setRoute(parsed);
+      if (parsed.name === 'search') {
+        setSearchQuery(!parsed.scope || parsed.scope === 'all' ? parsed.query : '');
+      } else if (parsed.name === 'explore') {
+        setSearchQuery(parsed.query ?? '');
+      } else if (parsed.name === 'home') {
+        setSearchQuery('');
+      }
       mainScrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const syncUrlWithoutPush = useCallback((targetRoute: AppRoute) => {
+    try {
+      const nextUrl = buildUrlForRoute(targetRoute);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, []);
+
   const navigate = (nextRoute: AppRoute) => {
+    let resolvedRoute = nextRoute;
+    if (nextRoute.name === 'book' && !nextRoute.isbn) {
+      const matched = books.find((b) => b.bookId === nextRoute.bookId);
+      if (matched?.isRealData && matched.isbn) {
+        resolvedRoute = { ...nextRoute, isbn: matched.isbn };
+      }
+    }
     const isSamePageTabSwitch =
-      route.name === 'my-library' && nextRoute.name === 'my-library';
-    setRoute(nextRoute);
-    if (nextRoute.name === 'search') {
-      setSearchQuery(!nextRoute.scope || nextRoute.scope === 'all' ? nextRoute.query : '');
-    } else if (nextRoute.name === 'home') {
+      route.name === 'my-library' && resolvedRoute.name === 'my-library';
+    setRoute(resolvedRoute);
+    if (resolvedRoute.name === 'search') {
+      setSearchQuery(
+        !resolvedRoute.scope || resolvedRoute.scope === 'all'
+          ? resolvedRoute.query
+          : ''
+      );
+    } else if (resolvedRoute.name === 'explore' && resolvedRoute.query !== undefined) {
+      setSearchQuery(resolvedRoute.query);
+    } else if (resolvedRoute.name === 'home') {
       setSearchQuery('');
     }
     try {
-      const nextUrl = buildUrlForRoute(nextRoute);
+      const nextUrl = buildUrlForRoute(resolvedRoute);
       const currentUrl = `${window.location.pathname}${window.location.search}`;
       if (currentUrl !== nextUrl) {
         window.history.pushState(null, '', nextUrl);
@@ -611,8 +860,18 @@ export default function App() {
     setAuthors((prev) => {
       const idx = prev.findIndex((a) => a.authorId === loadedAuthor.authorId);
       if (idx === -1) return [...prev, loadedAuthor];
+      const existing = prev[idx];
+      if (
+        existing.name === loadedAuthor.name &&
+        existing.canonicalAuthorId === loadedAuthor.canonicalAuthorId &&
+        existing.bookCount === loadedAuthor.bookCount &&
+        existing.totalLoans === loadedAuthor.totalLoans &&
+        existing.isRealData === loadedAuthor.isRealData
+      ) {
+        return prev;
+      }
       const next = [...prev];
-      next[idx] = { ...prev[idx], ...loadedAuthor };
+      next[idx] = { ...existing, ...loadedAuthor };
       return next;
     });
   };
@@ -901,12 +1160,21 @@ export default function App() {
             initialKdc={route.kdc}
             initialTab={route.tab}
             initialOpenDetailed={route.openDetailed}
+            initialTitleFilter={route.title}
+            initialAuthorFilter={route.author}
+            initialPublisherFilter={route.publisher}
+            initialIsbnFilter={route.isbn}
+            initialSort={route.sort}
+            initialAuthorSort={route.authorSort}
+            initialPage={route.page}
+            initialAuthorPage={route.authorPage}
             query={searchQuery}
             currentUser={currentUser}
             books={books}
             authors={authors}
             libraries={myLibraries}
             onNavigate={navigate}
+            onSyncSearchUrl={syncUrlWithoutPush}
             onQuickAddLibrary={handleQuickAddLibrary}
           />
         );
@@ -914,13 +1182,25 @@ export default function App() {
         return (
           <ExploreAndSearchPage
             mode="search"
+            initialKdc={route.kdc}
+            initialTab={route.tab}
+            initialOpenDetailed={route.openDetailed}
             initialScope={route.scope}
+            initialTitleFilter={route.title}
+            initialAuthorFilter={route.author}
+            initialPublisherFilter={route.publisher}
+            initialIsbnFilter={route.isbn}
+            initialSort={route.sort}
+            initialAuthorSort={route.authorSort}
+            initialPage={route.page}
+            initialAuthorPage={route.authorPage}
             query={route.query}
             currentUser={currentUser}
             books={books}
             authors={authors}
             libraries={myLibraries}
             onNavigate={navigate}
+            onSyncSearchUrl={syncUrlWithoutPush}
             onQuickAddLibrary={handleQuickAddLibrary}
           />
         );
