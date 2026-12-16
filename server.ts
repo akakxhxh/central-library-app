@@ -15,7 +15,10 @@ import {
   searchBooks,
 } from './server/libraryQueries.ts';
 import { resolveBookCoverByIsbn13 } from './server/bookCoverService.ts';
-import { resolveAuthorProfileImageById } from './server/authorProfileService.ts';
+import {
+  fetchVerifiedAuthorProfileImageBytes,
+  resolveAuthorProfileImageById,
+} from './server/authorProfileService.ts';
 import {
   RecommendationInputError,
   getMemberRecommendations,
@@ -1493,6 +1496,32 @@ async function startServer() {
         res.setHeader('Cache-Control', 'public, max-age=300');
       }
       res.json(outcome.data);
+    } catch (err) {
+      sendSafeApiError(res, err);
+    }
+  });
+
+  // Same-origin verified author profile image binary proxy (only serves Wikidata/Commons-verified images)
+  app.get('/api/authors/:id/profile-image/file', async (req, res) => {
+    try {
+      const authorId = Number(req.params.id);
+      const outcome = await fetchVerifiedAuthorProfileImageBytes(authorId);
+      if (!outcome.ok) {
+        res.setHeader('Cache-Control', 'no-store');
+        res.status(outcome.httpStatus).json({
+          error: {
+            category: outcome.category,
+            code: outcome.code,
+            message: outcome.message,
+          },
+        });
+        return;
+      }
+
+      res.setHeader('Content-Type', outcome.data.contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(200).send(outcome.data.buffer);
     } catch (err) {
       sendSafeApiError(res, err);
     }

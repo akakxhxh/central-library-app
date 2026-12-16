@@ -789,6 +789,10 @@ export function isAuthorProfileImageEligible(authorId: number): boolean {
   return Number.isInteger(authorId) && authorId > 0;
 }
 
+export function getAuthorProfileImageProxyUrl(authorId: number): string {
+  return `/api/authors/${encodeURIComponent(String(authorId))}/profile-image/file`;
+}
+
 function buildEmptyAuthorImageInfo(
   authorId: number,
   status: AuthorProfileImageStatus = 'no_image'

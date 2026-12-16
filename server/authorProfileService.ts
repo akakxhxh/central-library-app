@@ -41,6 +41,22 @@ export type AuthorProfileImageServiceOutcome =
       message: string;
     };
 
+export type AuthorProfileImageBinaryOutcome =
+  | {
+      ok: true;
+      data: {
+        buffer: Buffer;
+        contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+      };
+    }
+  | {
+      ok: false;
+      httpStatus: 400 | 404 | 429 | 502 | 504;
+      code: string;
+      category: string;
+      message: string;
+    };
+
 interface VerifiedAuthorTarget {
   authorId: number;
   dbName: string;
@@ -202,6 +218,20 @@ interface CacheEntry {
 
 const profileCache = new Map<number, CacheEntry>();
 const inFlightRequests = new Map<number, Promise<AuthorProfileImageResult>>();
+const MAX_IMAGE_BINARY_BYTES = 2 * 1024 * 1024;
+const MAX_IMAGE_BINARY_CACHE_ENTRIES = 120;
+const imageBinaryCache = new Map<
+  string,
+  {
+    buffer: Buffer;
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp';
+    expiresAt: number;
+  }
+>();
+const inFlightBinaryRequests = new Map<
+  string,
+  Promise<AuthorProfileImageBinaryOutcome>
+>();
 let wikimediaCooldownUntil = 0;
 
 let activeExternalCount = 0;
@@ -1369,4 +1399,249 @@ export async function resolveAuthorProfileImageById(
   inFlightRequests.set(canonicalId, task);
   const data = await task;
   return { ok: true, data };
+}
+
+const ALLOWED_WIKIMEDIA_IMAGE_HOSTS = ['upload.wikimedia.org', 'thumb.wikimedia.org'];
+
+function normalizeAllowedImageMime(
+  rawContentType: string | null
+): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (!rawContentType) return null;
+  const mime = rawContentType.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (mime === 'image/jpeg' || mime === 'image/jpg') return 'image/jpeg';
+  if (mime === 'image/png') return 'image/png';
+  if (mime === 'image/webp') return 'image/webp';
+  return null;
+}
+
+async function downloadVerifiedWikimediaImage(
+  initialUrl: string
+): Promise<AuthorProfileImageBinaryOutcome> {
+  if (Date.now() < wikimediaCooldownUntil) {
+    return {
+      ok: false,
+      httpStatus: 429,
+      code: 'UPSTREAM_RATE_LIMITED',
+      category: '요청 제한',
+      message: '외부 이미지 서버 요청이 많아 잠시 후 다시 시도해 주세요.',
+    };
+  }
+
+  return withExternalLimit(async () => {
+    let currentUrl = initialUrl;
+
+    try {
+      for (let hop = 0; hop < 3; hop += 1) {
+        const safeHopUrl = isSafeHttpsUrl(currentUrl, ALLOWED_WIKIMEDIA_IMAGE_HOSTS);
+        if (!safeHopUrl) {
+          return {
+            ok: false,
+            httpStatus: 502,
+            code: 'INVALID_IMAGE_HOST',
+            category: '외부 이미지 오류',
+            message: '허용되지 않은 이미지 호스트입니다.',
+          };
+        }
+
+        const res = await fetch(safeHopUrl, {
+          method: 'GET',
+          headers: {
+            'User-Agent': WIKIMEDIA_USER_AGENT,
+            Accept: 'image/jpeg,image/png,image/webp,*/*;q=0.5',
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(EXTERNAL_TIMEOUT_MS + 2000),
+        });
+
+        if (res.status >= 300 && res.status < 400) {
+          const location = res.headers.get('location');
+          if (!location) {
+            return {
+              ok: false,
+              httpStatus: 502,
+              code: 'UPSTREAM_REDIRECT_ERROR',
+              category: '외부 이미지 오류',
+              message: '이미지 리다이렉트 경로를 확인할 수 없습니다.',
+            };
+          }
+          const nextUrl = new URL(location, safeHopUrl).toString();
+          if (!isSafeHttpsUrl(nextUrl, ALLOWED_WIKIMEDIA_IMAGE_HOSTS)) {
+            return {
+              ok: false,
+              httpStatus: 502,
+              code: 'INVALID_REDIRECT_HOST',
+              category: '외부 이미지 오류',
+              message: '허용되지 않은 이미지 리다이렉트 대상입니다.',
+            };
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+
+        if (res.status === 429) {
+          wikimediaCooldownUntil =
+            Date.now() + parseRetryAfterMs(res.headers.get('retry-after'));
+          return {
+            ok: false,
+            httpStatus: 429,
+            code: 'UPSTREAM_RATE_LIMITED',
+            category: '요청 제한',
+            message: '외부 이미지 서버 요청이 제한되었습니다.',
+          };
+        }
+
+        if (res.status === 404) {
+          return {
+            ok: false,
+            httpStatus: 404,
+            code: 'AUTHOR_IMAGE_NOT_FOUND',
+            category: '조회 결과 없음',
+            message: '작가 프로필 이미지를 찾을 수 없습니다.',
+          };
+        }
+
+        if (!res.ok) {
+          return {
+            ok: false,
+            httpStatus: 502,
+            code: 'UPSTREAM_IMAGE_ERROR',
+            category: '외부 이미지 오류',
+            message: '외부 이미지 서버에서 이미지를 불러오지 못했습니다.',
+          };
+        }
+
+        const contentType = normalizeAllowedImageMime(res.headers.get('content-type'));
+        if (!contentType) {
+          return {
+            ok: false,
+            httpStatus: 502,
+            code: 'UNSUPPORTED_IMAGE_TYPE',
+            category: '외부 이미지 오류',
+            message: '허용되지 않은 이미지 형식입니다.',
+          };
+        }
+
+        const contentLength = Number(res.headers.get('content-length'));
+        if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_BINARY_BYTES) {
+          return {
+            ok: false,
+            httpStatus: 502,
+            code: 'IMAGE_TOO_LARGE',
+            category: '외부 이미지 오류',
+            message: '이미지 크기가 허용 한도를 초과했습니다.',
+          };
+        }
+
+        const arrayBuf = await res.arrayBuffer();
+        if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_IMAGE_BINARY_BYTES) {
+          return {
+            ok: false,
+            httpStatus: 502,
+            code: 'INVALID_IMAGE_PAYLOAD',
+            category: '외부 이미지 오류',
+            message: '유효하지 않은 이미지 데이터입니다.',
+          };
+        }
+
+        return {
+          ok: true,
+          data: {
+            buffer: Buffer.from(arrayBuf),
+            contentType,
+          },
+        };
+      }
+
+      return {
+        ok: false,
+        httpStatus: 502,
+        code: 'TOO_MANY_REDIRECTS',
+        category: '외부 이미지 오류',
+        message: '이미지 리다이렉트 횟수가 초과되었습니다.',
+      };
+    } catch (err) {
+      const name = err && typeof err === 'object' && 'name' in err ? String(err.name) : '';
+      if (name === 'TimeoutError' || name === 'AbortError') {
+        return {
+          ok: false,
+          httpStatus: 504,
+          code: 'UPSTREAM_TIMEOUT',
+          category: '외부 이미지 오류',
+          message: '외부 이미지 응답 시간이 초과되었습니다.',
+        };
+      }
+      return {
+        ok: false,
+        httpStatus: 502,
+        code: 'UPSTREAM_IMAGE_ERROR',
+        category: '외부 이미지 오류',
+        message: '외부 이미지를 가져오는 중 오류가 발생했습니다.',
+      };
+    }
+  });
+}
+
+export async function fetchVerifiedAuthorProfileImageBytes(
+  rawAuthorId: number
+): Promise<AuthorProfileImageBinaryOutcome> {
+  const metaOutcome = await resolveAuthorProfileImageById(rawAuthorId);
+  if (!metaOutcome.ok) {
+    return metaOutcome;
+  }
+
+  const safeImageUrl =
+    metaOutcome.data.hasVerifiedImage && metaOutcome.data.imageUrl
+      ? isSafeHttpsUrl(metaOutcome.data.imageUrl, ALLOWED_WIKIMEDIA_IMAGE_HOSTS)
+      : null;
+
+  if (!safeImageUrl) {
+    return {
+      ok: false,
+      httpStatus: 404,
+      code: 'AUTHOR_IMAGE_NOT_FOUND',
+      category: '조회 결과 없음',
+      message: '검증된 작가 프로필 이미지가 없습니다.',
+    };
+  }
+
+  const cached = imageBinaryCache.get(safeImageUrl);
+  if (cached && Date.now() < cached.expiresAt) {
+    return {
+      ok: true,
+      data: {
+        buffer: cached.buffer,
+        contentType: cached.contentType,
+      },
+    };
+  }
+  if (cached) {
+    imageBinaryCache.delete(safeImageUrl);
+  }
+
+  const existing = inFlightBinaryRequests.get(safeImageUrl);
+  if (existing) {
+    return existing;
+  }
+
+  const task = downloadVerifiedWikimediaImage(safeImageUrl)
+    .then((outcome) => {
+      if (outcome.ok) {
+        if (imageBinaryCache.size >= MAX_IMAGE_BINARY_CACHE_ENTRIES) {
+          const oldest = imageBinaryCache.keys().next().value;
+          if (oldest) imageBinaryCache.delete(oldest);
+        }
+        imageBinaryCache.set(safeImageUrl, {
+          buffer: outcome.data.buffer,
+          contentType: outcome.data.contentType,
+          expiresAt: Date.now() + CACHE_TTL_FOUND_MS,
+        });
+      }
+      return outcome;
+    })
+    .finally(() => {
+      inFlightBinaryRequests.delete(safeImageUrl);
+    });
+
+  inFlightBinaryRequests.set(safeImageUrl, task);
+  return task;
 }

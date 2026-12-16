@@ -19,7 +19,13 @@ import {
   Share2,
 } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
-import { fetchMyWrappedApi } from '../services/libraryService';
+import {
+  AuthorProfileImageInfo,
+  fetchAuthorProfileImage,
+  fetchMyWrappedApi,
+  getAuthorFallbackStyle,
+  getAuthorProfileImageProxyUrl,
+} from '../services/libraryService';
 import {
   AppRoute,
   LibraryWrappedSummary,
@@ -45,6 +51,290 @@ function getKstCurrentYear(): number {
   return Number.isInteger(parsed) && parsed >= 2000 ? parsed : 2026;
 }
 
+type WrappedTopAuthorItem = LibraryWrappedSummary['authors']['topAuthors'][number];
+
+interface ResolvedWrappedAuthorCanvasAsset {
+  author: WrappedTopAuthorItem;
+  img: HTMLImageElement | null;
+  info: AuthorProfileImageInfo | null;
+}
+
+function fitCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let clipped = text;
+  while (clipped.length > 1 && ctx.measureText(`${clipped}…`).width > maxWidth) {
+    clipped = clipped.slice(0, -1);
+  }
+  return `${clipped}…`;
+}
+
+function wrapCanvasTextLinesNoEllipsis(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (!normalized) return [];
+
+  const words = normalized.split(' ');
+  const lines: string[] = [];
+  let current = '';
+
+  const pushWrappedLongWord = (word: string) => {
+    let segment = '';
+    for (const ch of Array.from(word)) {
+      const next = `${segment}${ch}`;
+      if (segment && ctx.measureText(next).width > maxWidth) {
+        lines.push(segment);
+        segment = ch;
+      } else {
+        segment = next;
+      }
+    }
+    current = segment;
+  };
+
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+
+    if (current) {
+      lines.push(current);
+      current = '';
+    }
+
+    if (ctx.measureText(word).width <= maxWidth) {
+      current = word;
+    } else {
+      pushWrappedLongWord(word);
+    }
+  }
+
+  if (current) {
+    lines.push(current);
+  }
+
+  return lines;
+}
+
+function layoutWrappedHeadline(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 3
+): { fontSize: number; lineHeight: number; lines: string[] } {
+  const candidateSizes = [34, 32, 30, 28, 26, 24];
+
+  for (const fontSize of candidateSizes) {
+    ctx.font = `bold ${fontSize}px sans-serif`;
+    const lines = wrapCanvasTextLinesNoEllipsis(ctx, text, maxWidth);
+    if (lines.length <= maxLines) {
+      return {
+        fontSize,
+        lineHeight: Math.round(fontSize * 1.26),
+        lines,
+      };
+    }
+  }
+
+  const fallbackFontSize = 24;
+  ctx.font = `bold ${fallbackFontSize}px sans-serif`;
+  const allLines = wrapCanvasTextLinesNoEllipsis(ctx, text, maxWidth);
+  return {
+    fontSize: fallbackFontSize,
+    lineHeight: Math.round(fallbackFontSize * 1.25),
+    lines: allLines.slice(0, maxLines),
+  };
+}
+
+function normalizeAttributionArtist(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  let cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+
+  let prev = '';
+  while (prev !== cleaned) {
+    prev = cleaned;
+    cleaned = cleaned.replace(/^(.+?)\s+\1$/i, '$1').trim();
+  }
+
+  const parts = cleaned
+    .split(/\s*[,;/]\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    const seen = new Set<string>();
+    const uniqueParts: string[] = [];
+    for (const part of parts) {
+      const key = part.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueParts.push(part);
+      }
+    }
+    cleaned = uniqueParts.join(', ');
+  }
+
+  return cleaned || null;
+}
+
+function loadSameOriginImage(
+  src: string,
+  timeoutMs = 8000
+): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+
+    const finish = (result: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(result);
+    };
+
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        finish(img);
+      } else {
+        finish(null);
+      }
+    };
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+async function resolveWrappedAuthorCanvasAsset(
+  author: WrappedTopAuthorItem
+): Promise<ResolvedWrappedAuthorCanvasAsset> {
+  try {
+    const info = await fetchAuthorProfileImage(author.canonicalAuthorId);
+    if (info.hasVerifiedImage && info.imageUrl) {
+      const img = await loadSameOriginImage(
+        getAuthorProfileImageProxyUrl(author.canonicalAuthorId)
+      );
+      if (img) {
+        return { author, img, info };
+      }
+    }
+  } catch {
+    // Fall back to deterministic initial avatar when metadata or image loading fails
+  }
+  return { author, img: null, info: null };
+}
+
+interface DrawCircularAuthorAvatarOptions {
+  borderColor?: string;
+  borderWidth?: number;
+  initialFontPx?: number;
+  cropTopRatio?: number;
+}
+
+function drawCircularAuthorAvatarOnCanvas(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  radius: number,
+  author: WrappedTopAuthorItem,
+  img: HTMLImageElement | null,
+  options?: DrawCircularAuthorAvatarOptions
+) {
+  const diameter = radius * 2;
+  const x = centerX - radius;
+  const y = centerY - radius;
+  const borderWidth = options?.borderWidth ?? 1.5;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+
+  if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+    ctx.fillStyle = '#252525';
+    ctx.fillRect(x, y, diameter, diameter);
+
+    // Match object-cover object-top crop so portraits remain centered without cutting heads
+    const srcW = img.naturalWidth;
+    const srcH = img.naturalHeight;
+    const cropTopRatio = options?.cropTopRatio ?? 0.15;
+    let sx = 0;
+    let sy = 0;
+    let sw = srcW;
+    let sh = srcH;
+
+    if (srcW > srcH) {
+      sw = srcH;
+      sx = (srcW - srcH) / 2;
+    } else if (srcH > srcW) {
+      sh = srcW;
+      sy = Math.min((srcH - srcW) * cropTopRatio, srcH - srcW);
+    }
+
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, diameter, diameter);
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.strokeStyle = options?.borderColor ?? 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = borderWidth;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const { color, initial } = getAuthorFallbackStyle({
+    authorId: author.canonicalAuthorId,
+    name: author.authorName,
+    representativeColor: author.representativeColor,
+  });
+
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, diameter, diameter);
+
+  const highlight = ctx.createRadialGradient(
+    x + diameter * 0.28,
+    y + diameter * 0.24,
+    Math.max(2, radius * 0.08),
+    x + diameter * 0.28,
+    y + diameter * 0.24,
+    diameter * 0.6
+  );
+  highlight.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+  highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = highlight;
+  ctx.fillRect(x, y, diameter, diameter);
+  ctx.restore();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = options?.borderColor ?? 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = borderWidth;
+  ctx.stroke();
+
+  const initialFontPx = options?.initialFontPx ?? Math.max(14, Math.round(radius * 0.86));
+  ctx.fillStyle = '#111111';
+  ctx.font = `bold ${initialFontPx}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(initial, centerX, centerY + Math.max(1, Math.round(radius * 0.04)));
+  ctx.restore();
+}
+
 export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   currentUser,
   authLoading = false,
@@ -63,6 +353,7 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   const [viewMode, setViewMode] = useState<'story' | 'grid'>('story');
   const [shareCopied, setShareCopied] = useState(false);
   const [showAllBooks, setShowAllBooks] = useState(false);
+  const [isDownloadingCard, setIsDownloadingCard] = useState(false);
 
   // Reset year & slide when active user logs out or switches
   useEffect(() => {
@@ -116,132 +407,294 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
   }, [authLoading, currentUser?.memberId, selectedYear, reloadTick, refreshSignal]);
 
   // Export clean Library Wrapped PNG summary card using native Canvas (strictly zero PII)
-  const handleDownloadCard = () => {
-    if (!currentUser || !summary || !summary.hasActivity) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 900;
-    canvas.height = 1200;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+  const handleDownloadCard = async () => {
+    if (!currentUser || !summary || !summary.hasActivity || isDownloadingCard) return;
 
-    ctx.fillStyle = '#121212';
-    ctx.fillRect(0, 0, 900, 1200);
+    setIsDownloadingCard(true);
+    try {
+      const topAuthorsForCard = summary.authors.topAuthors.slice(0, 3);
+      const resolvedAuthorAssets = await Promise.all(
+        topAuthorsForCard.map((authorItem) => resolveWrappedAuthorCanvasAsset(authorItem))
+      );
 
-    ctx.fillStyle = '#C9F56A';
-    ctx.fillRect(0, 0, 900, 18);
-    ctx.fillStyle = '#1F1F1F';
-    ctx.beginPath();
-    ctx.arc(820, 180, 180, 0, Math.PI * 2);
-    ctx.fill();
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 1200;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    ctx.fillStyle = '#C9F56A';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText(`${summary.year} LIBRARY WRAPPED`, 64, 96);
+      ctx.fillStyle = '#121212';
+      ctx.fillRect(0, 0, 900, 1200);
 
-    ctx.fillStyle = '#A7A7A7';
-    ctx.font = '20px sans-serif';
-    ctx.fillText(`${summary.memberNickname}님의 독서 결산 · ${summary.periodLabel}`, 64, 134);
+      ctx.fillStyle = '#C9F56A';
+      ctx.fillRect(0, 0, 900, 18);
 
-    ctx.fillStyle = '#F5F5F5';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(summary.readingType?.title ?? '나만의 연간 독서 기록', 64, 215);
+      const heroAuthorAsset = resolvedAuthorAssets[0] ?? null;
+      const heroCenterX = 730;
+      const heroCenterY = 144;
+      const heroRadius = 106;
+      const heroHaloRadius = 116;
 
-    const drawStat = (x: number, y: number, label: string, val: string) => {
-      ctx.fillStyle = '#1E1E1E';
-      ctx.fillRect(x, y, 240, 140);
+      if (heroAuthorAsset) {
+        // Keep top-right visual contained above the y=270 stat row and aligned with the right card edge (x=836)
+        ctx.fillStyle = '#1F1F1F';
+        ctx.beginPath();
+        ctx.arc(heroCenterX, heroCenterY, heroHaloRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawCircularAuthorAvatarOnCanvas(
+          ctx,
+          heroCenterX,
+          heroCenterY,
+          heroRadius,
+          heroAuthorAsset.author,
+          heroAuthorAsset.img,
+          {
+            borderColor: 'rgba(201, 245, 106, 0.55)',
+            borderWidth: 2.5,
+            initialFontPx: 90,
+            cropTopRatio: 0.15,
+          }
+        );
+      } else {
+        ctx.fillStyle = '#1F1F1F';
+        ctx.beginPath();
+        ctx.arc(820, 180, 180, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const maxHeaderTextWidth = heroAuthorAsset ? heroCenterX - heroHaloRadius - 64 - 24 : 772;
+
+      ctx.fillStyle = '#C9F56A';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText(
+        fitCanvasText(ctx, `${summary.year} LIBRARY WRAPPED`, maxHeaderTextWidth),
+        64,
+        78
+      );
+
       ctx.fillStyle = '#A7A7A7';
       ctx.font = '20px sans-serif';
-      ctx.fillText(label, x + 24, y + 48);
-      ctx.fillStyle = '#C9F56A';
-      ctx.font = 'bold 44px sans-serif';
-      ctx.fillText(val, x + 24, y + 108);
-    };
-
-    drawStat(64, 270, '이용한 고유 도서', `${summary.basicMetrics.uniqueBooks}권`);
-    drawStat(330, 270, '도서관 대출 기록', `${summary.basicMetrics.loanRecords}건`);
-    drawStat(596, 270, '직접 독서 기록', `${summary.basicMetrics.manualReadingRecords}건`);
-
-    ctx.fillStyle = '#F5F5F5';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('올해 가장 많이 만난 분야', 64, 490);
-    if (summary.genres.categories.length === 0) {
-      ctx.fillStyle = '#A7A7A7';
-      ctx.font = '22px sans-serif';
       ctx.fillText(
-        summary.genres.uncategorizedCount > 0
-          ? `분류 미지정 도서 ${summary.genres.uncategorizedCount}권`
-          : '분야 통계 없음',
+        fitCanvasText(
+          ctx,
+          `${summary.memberNickname}님의 독서 결산 · ${summary.periodLabel}`,
+          maxHeaderTextWidth
+        ),
         64,
-        545
+        114
       );
-    } else {
-      summary.genres.categories.slice(0, 4).forEach((cat, i) => {
-        const y = 524 + i * 64;
-        ctx.fillStyle = cat.color;
-        ctx.fillRect(64, y, Math.max(220, 560 - i * 85), 48);
-        ctx.fillStyle = '#080808';
-        ctx.font = 'bold 22px sans-serif';
+
+      const readingTypeTitle = summary.readingType?.title ?? '나만의 연간 독서 기록';
+      const headlineLayout = layoutWrappedHeadline(ctx, readingTypeTitle, maxHeaderTextWidth, 3);
+      ctx.fillStyle = '#F5F5F5';
+      ctx.font = `bold ${headlineLayout.fontSize}px sans-serif`;
+      const headlineStartY =
+        headlineLayout.lines.length <= 1
+          ? 200
+          : headlineLayout.lines.length === 2
+            ? 176
+            : 158;
+      headlineLayout.lines.forEach((line, idx) => {
+        ctx.fillText(line, 64, headlineStartY + idx * headlineLayout.lineHeight);
+      });
+
+      const drawStat = (x: number, y: number, label: string, val: string) => {
+        ctx.fillStyle = '#1E1E1E';
+        ctx.fillRect(x, y, 240, 140);
+        ctx.fillStyle = '#A7A7A7';
+        ctx.font = '20px sans-serif';
+        ctx.fillText(label, x + 24, y + 48);
+        ctx.fillStyle = '#C9F56A';
+        ctx.font = 'bold 44px sans-serif';
+        ctx.fillText(val, x + 24, y + 108);
+      };
+
+      drawStat(64, 270, '이용한 고유 도서', `${summary.basicMetrics.uniqueBooks}권`);
+      drawStat(330, 270, '도서관 대출 기록', `${summary.basicMetrics.loanRecords}건`);
+      drawStat(596, 270, '직접 독서 기록', `${summary.basicMetrics.manualReadingRecords}건`);
+
+      ctx.fillStyle = '#F5F5F5';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('올해 가장 많이 만난 분야', 64, 490);
+      if (summary.genres.categories.length === 0) {
+        ctx.fillStyle = '#A7A7A7';
+        ctx.font = '22px sans-serif';
         ctx.fillText(
-          `${i + 1}. ${cat.code} ${cat.name} (${cat.uniqueBookCount}권 · ${cat.percentage}%)`,
-          84,
-          y + 32
+          summary.genres.uncategorizedCount > 0
+            ? `분류 미지정 도서 ${summary.genres.uncategorizedCount}권`
+            : '분야 통계 없음',
+          64,
+          545
         );
-      });
+      } else {
+        summary.genres.categories.slice(0, 4).forEach((cat, i) => {
+          const y = 524 + i * 64;
+          ctx.fillStyle = cat.color;
+          ctx.fillRect(64, y, Math.max(220, 560 - i * 85), 48);
+          ctx.fillStyle = '#080808';
+          ctx.font = 'bold 22px sans-serif';
+          ctx.fillText(
+            `${i + 1}. ${cat.code} ${cat.name} (${cat.uniqueBookCount}권 · ${cat.percentage}%)`,
+            84,
+            y + 32
+          );
+        });
+      }
+
+      ctx.fillStyle = '#F5F5F5';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.fillText('가장 사랑한 작가', 64, 835);
+      if (resolvedAuthorAssets.length === 0) {
+        ctx.fillStyle = '#A7A7A7';
+        ctx.font = '22px sans-serif';
+        ctx.fillText('지은이·원작자 정보 없음', 64, 885);
+      } else {
+        const avatarRadius = 23;
+        const avatarCenterX = 64 + avatarRadius;
+        const textX = 64 + avatarRadius * 2 + 14;
+        const maxTextWidth = 520 - textX;
+
+        resolvedAuthorAssets.forEach((asset, i) => {
+          const rowTop = 860 + i * 58;
+          const centerY = rowTop + avatarRadius;
+
+          drawCircularAuthorAvatarOnCanvas(
+            ctx,
+            avatarCenterX,
+            centerY,
+            avatarRadius,
+            asset.author,
+            asset.img
+          );
+
+          ctx.fillStyle = '#F5F5F5';
+          ctx.font = 'bold 21px sans-serif';
+          ctx.fillText(
+            fitCanvasText(ctx, `${i + 1}. ${asset.author.authorName}`, maxTextWidth),
+            textX,
+            rowTop + 20
+          );
+
+          ctx.fillStyle = '#A7A7A7';
+          ctx.font = '15px sans-serif';
+          ctx.fillText(
+            `이용 도서 ${asset.author.uniqueBookCount}권`,
+            textX,
+            rowTop + 42
+          );
+        });
+      }
+
+      // Reading age badge box (honest fallback if insufficient samples)
+      ctx.fillStyle = '#F5F2EB';
+      ctx.fillRect(540, 810, 296, 220);
+      ctx.fillStyle = '#111111';
+      ctx.font = 'bold 20px sans-serif';
+      ctx.fillText('참고 독서 연령대', 568, 856);
+      if (summary.readingAge.readingAgeGroup) {
+        ctx.fillStyle = '#65A30D';
+        ctx.font = 'bold 58px sans-serif';
+        ctx.fillText(summary.readingAge.readingAgeGroup, 568, 945);
+        ctx.fillStyle = '#333333';
+        ctx.font = '16px sans-serif';
+        ctx.fillText(
+          `평균 발행연도 ${summary.readingAge.averagePublicationYear ?? '-'}년`,
+          568,
+          992
+        );
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText('표본 부족', 568, 935);
+        ctx.fillStyle = '#333333';
+        ctx.font = '15px sans-serif';
+        ctx.fillText(
+          `유효 발행연도 ${summary.readingAge.validPublicationYearCount}/${summary.readingAge.minSampleThreshold}권`,
+          568,
+          992
+        );
+      }
+
+      const attributionEntries = resolvedAuthorAssets
+        .filter((entry) => entry.img !== null && entry.info !== null)
+        .map((entry) => {
+          const info = entry.info!;
+          const cleanArtist = normalizeAttributionArtist(info.artist);
+          const licenseText = info.licenseShortName
+            ? info.licenseUrl
+              ? `${info.licenseShortName} (${info.licenseUrl})`
+              : info.licenseShortName
+            : info.licenseUrl || null;
+          const sourceText = info.commonsPageUrl
+            ? `Wikimedia Commons (${info.commonsPageUrl})`
+            : 'Wikimedia Commons';
+
+          const detailParts = [
+            cleanArtist ? `저작자: ${cleanArtist}` : null,
+            licenseText ? `라이선스: ${licenseText}` : null,
+            `원본 출처: ${sourceText}`,
+          ].filter(Boolean);
+
+          return `${entry.author.authorName} [${detailParts.join(' · ')}]`;
+        });
+
+      if (attributionEntries.length > 0) {
+        ctx.font = '10.5px sans-serif';
+        let attrLines = wrapCanvasTextLinesNoEllipsis(
+          ctx,
+          `작가 프로필 출처 · ${attributionEntries.join(' / ')}`,
+          772
+        );
+        let attrFont = '10.5px sans-serif';
+        if (attrLines.length > 5) {
+          attrFont = '10px sans-serif';
+          ctx.font = attrFont;
+          attrLines = wrapCanvasTextLinesNoEllipsis(
+            ctx,
+            `작가 프로필 출처 · ${attributionEntries.join(' / ')}`,
+            772
+          );
+        }
+        const visibleAttrLines = attrLines.slice(0, 6);
+        const lineStep = 13;
+        const attrStartY =
+          visibleAttrLines.length <= 4
+            ? 1148
+            : 1188 - (visibleAttrLines.length - 1) * lineStep;
+        const noticeY = attrStartY - 15;
+        const brandY = Math.min(1112, noticeY - 21);
+
+        ctx.fillStyle = '#A7A7A7';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(`${BRAND_CONFIG.name} · ${summary.ranking.rankLabel}`, 64, brandY);
+
+        ctx.fillStyle = '#9A9A9A';
+        ctx.font = attrFont;
+        ctx.fillText(
+          '이미지 가공 안내: 작가 프로필 사진에 원형 마스킹 및 인물 중심 크롭이 적용되었습니다.',
+          64,
+          noticeY
+        );
+
+        ctx.fillStyle = '#8A8A8A';
+        ctx.font = attrFont;
+        visibleAttrLines.forEach((line, lineIdx) => {
+          ctx.fillText(line, 64, attrStartY + lineIdx * lineStep);
+        });
+      } else {
+        ctx.fillStyle = '#A7A7A7';
+        ctx.font = '18px sans-serif';
+        ctx.fillText(`${BRAND_CONFIG.name} · ${summary.ranking.rankLabel}`, 64, 1138);
+      }
+
+      const link = document.createElement('a');
+      link.download = `library-wrapped-${summary.year}-${summary.memberNickname}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } finally {
+      setIsDownloadingCard(false);
     }
-
-    ctx.fillStyle = '#F5F5F5';
-    ctx.font = 'bold 26px sans-serif';
-    ctx.fillText('가장 사랑한 작가', 64, 835);
-    if (summary.authors.topAuthors.length === 0) {
-      ctx.fillStyle = '#A7A7A7';
-      ctx.font = '22px sans-serif';
-      ctx.fillText('지은이·원작자 정보 없음', 64, 885);
-    } else {
-      summary.authors.topAuthors.slice(0, 3).forEach((a, i) => {
-        ctx.fillStyle = '#D4D4D4';
-        ctx.font = '24px sans-serif';
-        ctx.fillText(`${i + 1}. ${a.authorName} (${a.uniqueBookCount}권)`, 64, 882 + i * 40);
-      });
-    }
-
-    // Reading age badge box (honest fallback if insufficient samples)
-    ctx.fillStyle = '#F5F2EB';
-    ctx.fillRect(540, 810, 296, 220);
-    ctx.fillStyle = '#111111';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText('참고 독서 연령대', 568, 856);
-    if (summary.readingAge.readingAgeGroup) {
-      ctx.fillStyle = '#65A30D';
-      ctx.font = 'bold 58px sans-serif';
-      ctx.fillText(summary.readingAge.readingAgeGroup, 568, 945);
-      ctx.fillStyle = '#333333';
-      ctx.font = '16px sans-serif';
-      ctx.fillText(
-        `평균 발행연도 ${summary.readingAge.averagePublicationYear ?? '-'}년`,
-        568,
-        992
-      );
-    } else {
-      ctx.fillStyle = '#475569';
-      ctx.font = 'bold 34px sans-serif';
-      ctx.fillText('표본 부족', 568, 935);
-      ctx.fillStyle = '#333333';
-      ctx.font = '15px sans-serif';
-      ctx.fillText(
-        `유효 발행연도 ${summary.readingAge.validPublicationYearCount}/${summary.readingAge.minSampleThreshold}권`,
-        568,
-        992
-      );
-    }
-
-    ctx.fillStyle = '#A7A7A7';
-    ctx.font = '18px sans-serif';
-    ctx.fillText(`${BRAND_CONFIG.name} · ${summary.ranking.rankLabel}`, 64, 1138);
-
-    const link = document.createElement('a');
-    link.download = `library-wrapped-${summary.year}-${summary.memberNickname}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
   };
 
   const handleShare = () => {
@@ -907,10 +1360,15 @@ export const LibraryWrappedPage: React.FC<LibraryWrappedPageProps> = ({
           <button
             type="button"
             onClick={handleDownloadCard}
-            className="inline-flex items-center gap-2 rounded-full bg-[#C9F56A] px-5 py-2.5 text-xs font-bold text-[#080808] hover:bg-[#d8fa8a]"
+            disabled={isDownloadingCard}
+            className="inline-flex items-center gap-2 rounded-full bg-[#C9F56A] px-5 py-2.5 text-xs font-bold text-[#080808] hover:bg-[#d8fa8a] disabled:opacity-70"
           >
-            <Download className="h-4 w-4" />
-            <span>결산 이미지 카드 저장</span>
+            {isDownloadingCard ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            <span>{isDownloadingCard ? '이미지 준비 중...' : '결산 이미지 카드 저장'}</span>
           </button>
 
           <button
